@@ -1,6 +1,6 @@
-function sidebar() {
+function SideBar() {
     return (
-        <aside>
+        <aside className="sidebar">
             <h2>Note Stream</h2>
 
             <nav>
@@ -15,4 +15,4 @@ function sidebar() {
     )
 }
 
-export default sidebar
+export default SideBar
