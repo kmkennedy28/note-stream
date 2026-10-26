@@ -1,7 +1,6 @@
 function SideBar() {
     return (
         <aside className="sidebar">
-            <h2>Note Stream</h2>
 
             <nav>
                 <p>My Workspaces</p>
