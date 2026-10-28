@@ -1,0 +1,25 @@
+.topnav {
+    background: #07478a;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.topnav h1 {
+    margin: 0;
+    color: #f5efe9;
+    font-family: "Playfair Display", serif;
+    font-weight: 700;
+}
+.title-link {
+    text-decoration: none;
+}
+.search-btn {
+    background: #f5efe9;
+    color: #07478a;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 700;
+    text-decoration: none;
+    padding: 6px 18px;
+    border-radius: 16px;
+}
