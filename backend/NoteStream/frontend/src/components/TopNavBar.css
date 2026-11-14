@@ -23,3 +23,11 @@
     padding: 6px 18px;
     border-radius: 16px;
 }
+
+.class-title {
+    font-family: var(--font-body);
+    color: var(--cream);
+    font-weight: 600;
+    font-size: 20px;
+    margin: 0;
+}

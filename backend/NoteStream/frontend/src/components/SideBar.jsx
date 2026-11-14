@@ -2,8 +2,9 @@ import { NavLink } from "react-router-dom";
 import "./SideBar.css";
 
 const classes = [
-    { id: 1, name: "Python" },
-    { id: 2, name: "Sweng" },
+    { id: 1, name: "CMPEN" },
+    { id: 2, name: "CMPSC" },
+    { id: 3, name: "SWENG" },
 ];
 
 export default function SideBar() {
