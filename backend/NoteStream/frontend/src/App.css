@@ -1,33 +1,3 @@
-html,
-body,
-#root {
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.app {
-  width: 100%;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.appLayout {
-  display: flex;
-  flex: 1;
-  width: 100%;
-  align-items: stretch;
-}
-
-.sidebar {
-  background-color: #84B3CE;
-  padding: 20px;
-  align-self: stretch;
-}
-
-main {
-  flex: 1;
-  padding: 32px;
-}
+.app-layout { min-height: 100vh; display: flex; flex-direction: column; }
+.app-body { display: flex; flex: 1; }
+.app-main { flex: 1; padding: 24px; }

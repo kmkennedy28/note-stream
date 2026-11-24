@@ -1,0 +1,42 @@
+.grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 24px;
+    align-items: flex-start;
+}
+
+.card {
+    background: #c8e6f9;
+    border-radius: 24px;
+    width: 145px;
+    min-height: 480px;
+    padding-bottom: 16px;
+    text-decoration: none;
+    color: #07478a;
+    overflow: hidden;
+}
+
+.tab {
+    background: #f5efe9;
+    font-family: "Playfair Display", serif;
+    font-weight: 700;
+    font-size: 22px;
+    text-align: center;
+    padding: 4px 0;
+    border-radius: 0 0 16px 16px;
+}
+
+.card ul {
+    font-weight: 600;
+    margin: 12px 0 40px;
+}
+
+.card h3 {
+    font-family: "Playfair Display", serif;
+    margin: 12px 14px 4px;
+}
+
+.card p {
+    margin: 0 14px;
+    font-weight: 600;
+}
