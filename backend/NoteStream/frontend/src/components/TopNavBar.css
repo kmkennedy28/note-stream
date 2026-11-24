@@ -5,6 +5,36 @@
     justify-content: space-between;
     align-items: center;
 }
+.topnav-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.sidebar-toggle {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 7px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: #f5efe9;
+    cursor: pointer;
+}
+.sidebar-toggle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.sidebar-toggle:hover,
+.sidebar-toggle:focus-visible {
+    background: rgba(245, 239, 233, 0.16);
+}
+.sidebar-toggle:focus-visible {
+    outline: 2px solid #f5efe9;
+    outline-offset: 2px;
+}
 .topnav h1 {
     margin: 0;
     color: #f5efe9;
@@ -13,6 +43,11 @@
 }
 .title-link {
     text-decoration: none;
+}
+.topnav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 .search-btn {
     background: #f5efe9;

@@ -1,11 +1,24 @@
 .sidebar {
+    flex: 0 0 175px;
     background: #c8e6f9;
     width: 175px;
     padding: 24px 16px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 16px;
     box-sizing: border-box;
+    overflow: hidden;
+    transition: flex-basis 180ms ease, width 180ms ease, padding 180ms ease;
+}
+.sidebar.sidebar-closed {
+    flex-basis: 56px;
+    width: 56px;
+    padding: 16px 8px;
+}
+.sidebar-links {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
 }
 .pill {
     background: #f5efe9;
@@ -22,4 +35,10 @@
 }
 .pill.active {
     outline: 2px solid #07478a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
 }
