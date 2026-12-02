@@ -7,15 +7,23 @@ const classes = [
     { id: 3, name: "SWENG" },
 ];
 
-export default function SideBar() {
+export default function SideBar({ isOpen }) {
     return (
-        <nav className="sidebar">
-            {classes.map((c) => (
-                <NavLink key={c.id} to={`/class/${c.id}`} className="pill">
-                    {c.name}
-                </NavLink>
-            ))}
-            <button className="pill add">+</button>
+        <nav
+            className={`sidebar${isOpen ? "" : " sidebar-closed"}`}
+            aria-label="Class navigation"
+            id="sidebar-links"
+        >
+            {isOpen && (
+                <div className="sidebar-links">
+                    {classes.map((c) => (
+                        <NavLink key={c.id} to={`/class/${c.id}`} className="pill">
+                            {c.name}
+                        </NavLink>
+                    ))}
+                    <button className="pill add" type="button">+</button>
+                </div>
+            )}
         </nav>
     );
 }
