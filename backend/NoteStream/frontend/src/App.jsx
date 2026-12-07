@@ -125,15 +125,19 @@ function Workspace({ user }) {
             <button disabled={busy} onClick={() => run(refreshWorkspace)}>Retry loading workspace</button>}
           <Routes>
             <Route path="/" element={<Navigate to="/home" replace />} />
-            <Route path="/home" element={data && <Home
-              workspace={data.workspace}
-              folder={data.folders.find(item => item.id === folder)}
-              materials={data.materials.filter(material => !folder || material.folder_id === folder)}
-              onRename={renameWorkspace}
-              onToggleImportance={toggleImportance}
-              onRefresh={() => run(refreshWorkspace)}
-              busy={busy}
-            />} />
+            <Route path="/home" element={
+              <>
+                {data && <Home
+                  workspace={data.workspace}
+                  folder={data.folders.find(item => item.id === folder)}
+                  materials={data.materials.filter(material => !folder || material.folder_id === folder)}
+                  onRename={renameWorkspace}
+                  onToggleImportance={toggleImportance}
+                  onRefresh={() => run(refreshWorkspace)}
+                  busy={busy}
+                />}
+              </>
+            } />
             <Route path="/search" element={<Search onSearch={searchMaterials} search={search}
               onClear={() => setSearch(null)} disabled={busy || !data} />} />
             <Route path="/upload-materials" element={<UploadMaterials />} />
