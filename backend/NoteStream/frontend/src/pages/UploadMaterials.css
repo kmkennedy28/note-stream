@@ -4,7 +4,7 @@
 
 .upload-layout {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
     gap: 24px;
     align-items: start;
 }
@@ -24,6 +24,61 @@
     margin: 8px 0 24px;
     color: #536779;
     font-family: var(--font-body);
+}
+
+.upload-destination {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid #dce8f0;
+    border-radius: 16px;
+    background: #fff;
+    color: #263d50;
+    font-family: var(--font-body);
+}
+
+.upload-destination h2 {
+    margin: 0;
+    color: #07478a;
+    font-size: 1.15rem;
+}
+
+.upload-destination > p {
+    margin: 8px 0 16px;
+    color: #6b7d8c;
+    font-size: 0.9rem;
+}
+
+.folder-picker {
+    display: grid;
+    gap: 8px;
+}
+
+.folder-picker-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #dce8f0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.folder-picker-option:has(input:checked) {
+    border-color: #3184bd;
+    background: #effaff;
+}
+
+.folder-picker-option span {
+    overflow: hidden;
+    flex: 1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-picker-option small {
+    color: #6b7d8c;
+    font-size: 0.72rem;
 }
 
 .upload-file-input {
@@ -160,6 +215,37 @@
 .remove-file-button:hover,
 .remove-file-button:focus-visible {
     background: #eef7fc;
+}
+
+.upload-submit {
+    margin-top: 20px;
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 9px;
+    background: #07478a;
+    color: #fff;
+    font: 700 0.95rem var(--font-body);
+    cursor: pointer;
+}
+
+.upload-submit:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.upload-message,
+.upload-error {
+    margin: 12px 0 0;
+    overflow-wrap: anywhere;
+    font-family: var(--font-body);
+}
+
+.upload-message {
+    color: #22623f;
+}
+
+.upload-error {
+    color: #a22d2d;
 }
 
 @media (max-width: 760px) {

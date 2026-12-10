@@ -1,13 +1,57 @@
 import { useRef, useState } from "react";
+import { result, supabase } from "../supabase.js";
 import "./UploadMaterials.css";
 
-export default function UploadMaterials() {
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
+const FILE_KINDS = {
+    pdf: ["pdf"],
+    word: ["doc", "docx", "rtf"],
+    powerpoint: ["ppt", "pptx"],
+    text: ["txt", "md", "csv"],
+    audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
+    video: ["mp4", "mov", "webm", "m4v", "avi"],
+};
+const ACCEPTED_FILES = Object.values(FILE_KINDS).flatMap(extensions => extensions.map(ext => `.${ext}`)).join(",");
+
+function classifyFile(file) {
+    const extension = file.name.split(".").pop()?.toLowerCase();
+    return Object.entries(FILE_KINDS).find(([, extensions]) => extensions.includes(extension))?.[0];
+}
+
+function folderLabel(folder, folders) {
+    const byId = new Map(folders.map(item => [item.id, item]));
+    const parts = [folder.name];
+    let parentId = folder.parent_id;
+    while (parentId && byId.has(parentId)) {
+        const parent = byId.get(parentId);
+        parts.unshift(parent.name);
+        parentId = parent.parent_id;
+    }
+    return parts.join(" / ");
+}
+
+export default function UploadMaterials({
+    workspace,
+    folders,
+    selectedFolder,
+    onSelectFolder,
+    onUploadComplete,
+    disabled,
+}) {
     const [files, setFiles] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
+    const [uploading, setUploading] = useState(false);
+    const [uploadError, setUploadError] = useState("");
+    const [uploadMessage, setUploadMessage] = useState("");
     const fileInputRef = useRef(null);
+    const destinationId = folders.some(folder => folder.id === selectedFolder)
+        ? selectedFolder
+        : folders.find(folder => folder.is_default)?.id ?? "";
 
     const addFiles = (selectedFiles) => {
         setFiles((currentFiles) => [...currentFiles, ...Array.from(selectedFiles)]);
+        setUploadError("");
+        setUploadMessage("");
     };
 
     const handleFileSelection = (event) => {
@@ -25,6 +69,82 @@ export default function UploadMaterials() {
         setFiles((currentFiles) => currentFiles.filter((_, index) => index !== fileIndex));
     };
 
+    const uploadFiles = async (event) => {
+        event.preventDefault();
+        if (uploading || disabled || !destinationId || files.length === 0) return;
+        setUploading(true);
+        setUploadError("");
+        setUploadMessage("");
+        const completed = [];
+        const failures = [];
+
+        for (const file of files) {
+            const kind = classifyFile(file);
+            if (!kind || file.size < 1 || file.size > MAX_FILE_SIZE) {
+                failures.push(`${file.name}: unsupported format or file size (maximum 50 MiB).`);
+                continue;
+            }
+
+            let reservation;
+            try {
+                const reservations = await result(supabase.rpc("reserve_material_upload", {
+                    p_folder_id: destinationId,
+                    p_name: file.name,
+                    p_kind: kind,
+                    p_mime_type: file.type || "application/octet-stream",
+                    p_byte_size: file.size,
+                }));
+                reservation = reservations?.[0];
+                if (!reservation?.material_id || !reservation.storage_path) {
+                    throw new Error("The database did not return an upload reservation.");
+                }
+                const { error } = await supabase.storage
+                    .from("note-stream-materials")
+                    .upload(reservation.storage_path, file, {
+                        contentType: file.type || "application/octet-stream",
+                        upsert: false,
+                    });
+                if (error) throw error;
+            } catch (error) {
+                if (reservation?.material_id) {
+                    try {
+                        await result(supabase.rpc("fail_material_upload", {
+                            p_material_id: reservation.material_id,
+                        }));
+                    } catch (failureError) {
+                        failures.push(`${file.name}: ${error.message}. Could not update its upload status: ${failureError.message}`);
+                        continue;
+                    }
+                }
+                failures.push(`${file.name}: ${error.message}`);
+                continue;
+            }
+
+            try {
+                await result(supabase.rpc("complete_material_upload", {
+                    p_material_id: reservation.material_id,
+                }));
+                completed.push(file);
+            } catch (error) {
+                failures.push(`${file.name}: uploaded to storage, but could not finalize its workspace record: ${error.message}`);
+            }
+        }
+
+        setFiles(current => current.filter(file => !completed.includes(file)));
+        setUploadMessage(completed.length
+            ? `${completed.length} file${completed.length === 1 ? "" : "s"} uploaded to ${folderLabel(folders.find(folder => folder.id === destinationId), folders)}.`
+            : "");
+        setUploadError(failures.join(" "));
+        setUploading(false);
+        if (completed.length) {
+            try {
+                await onUploadComplete(destinationId, completed.length === files.length && failures.length === 0);
+            } catch (error) {
+                setUploadError(current => [current, `Uploads completed, but the workspace could not refresh: ${error.message}`].filter(Boolean).join(" "));
+            }
+        }
+    };
+
     const formatFileSize = (size) => {
         if (size < 1024) return `${size} B`;
         if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
@@ -35,9 +155,10 @@ export default function UploadMaterials() {
         <div className="upload-page">
             <div className="upload-layout">
                 <section className="upload-section" aria-labelledby="upload-title">
+                    <h1 id="upload-title">Upload files</h1>
 
                     <p className="upload-description">
-                        Select files from your device or drag them below.
+                        Choose files and save them in a folder in {workspace?.name ?? "your workspace"}.
                     </p>
 
                     <input
@@ -45,8 +166,10 @@ export default function UploadMaterials() {
                         className="upload-file-input"
                         type="file"
                         multiple
+                        accept={ACCEPTED_FILES}
                         onChange={handleFileSelection}
                         aria-label="Select files to upload"
+                        disabled={disabled || uploading}
                     />
                     <button
                         className={`upload-dropzone${isDragging ? " is-dragging" : ""}`}
@@ -101,6 +224,7 @@ export default function UploadMaterials() {
                                         type="button"
                                         onClick={() => removeFile(index)}
                                         aria-label={`Remove ${file.name}`}
+                                        disabled={uploading}
                                     >
                                         Remove
                                     </button>
@@ -108,7 +232,35 @@ export default function UploadMaterials() {
                             ))}
                         </ul>
                     )}
+                    <button className="upload-submit" type="button" onClick={uploadFiles}
+                        disabled={disabled || uploading || files.length === 0 || !destinationId}>
+                        {uploading ? "Uploading..." : "Confirm folder & upload"}
+                    </button>
+                    {uploadMessage && <p role="status" className="upload-message">{uploadMessage}</p>}
+                    {uploadError && <p role="alert" className="upload-error">{uploadError}</p>}
                 </section>
+                <aside className="upload-destination" aria-labelledby="destination-title">
+                    <h2 id="destination-title">Save to folder</h2>
+                    <p>Select the destination from your workspace folders.</p>
+                    {folders.length === 0
+                        ? <p>{disabled ? "Loading workspace folders..." : "Create a folder in the sidebar first."}</p>
+                        : <div className="folder-picker">
+                            {folders.map(folder => (
+                                <label className="folder-picker-option" key={folder.id}>
+                                    <input
+                                        type="radio"
+                                        name="upload-destination"
+                                        value={folder.id}
+                                        checked={destinationId === folder.id}
+                                        onChange={() => onSelectFolder(folder.id)}
+                                        disabled={disabled || uploading}
+                                    />
+                                    <span>{folderLabel(folder, folders)}</span>
+                                    {folder.is_default && <small>Default</small>}
+                                </label>
+                            ))}
+                        </div>}
+                </aside>
             </div>
         </div>
     );

@@ -1,27 +1,29 @@
-import { NavLink } from "react-router-dom";
+import { Link } from "react-router-dom";
 import "./SideBar.css";
 
-const classes = [
-    { id: 1, name: "CMPEN" },
-    { id: 2, name: "CMPSC" },
-    { id: 3, name: "SWENG" },
-];
-
-export default function SideBar({ isOpen }) {
+export default function SideBar({ isOpen, workspace, folders = [], selectedFolder, onSelect, onCreate, busy }) {
     return (
         <nav
             className={`sidebar${isOpen ? "" : " sidebar-closed"}`}
-            aria-label="Class navigation"
+            aria-label="Workspace folders"
             id="sidebar-links"
         >
-            {isOpen && (
+            {isOpen && workspace && (
                 <div className="sidebar-links">
-                    {classes.map((c) => (
-                        <NavLink key={c.id} to={`/class/${c.id}`} className="pill">
-                            {c.name}
-                        </NavLink>
+                    <Link to="/home" className="pill" aria-current={selectedFolder === null || undefined}
+                        onClick={() => onSelect(null)}>{workspace.name}</Link>
+                    {folders.map(folder => (
+                        <Link key={folder.id} to="/home" className="pill"
+                            aria-current={selectedFolder === folder.id || undefined}
+                            onClick={() => onSelect(folder.id)}>
+                            {folder.parent_id ? "> " : ""}{folder.name}
+                        </Link>
                     ))}
-                    <button className="pill add" type="button">+</button>
+                    <form onSubmit={onCreate}>
+                        <label htmlFor="folder-name">New folder</label>
+                        <input id="folder-name" name="name" required maxLength={200} />
+                        <button type="submit" className="pill add" disabled={busy}>Add folder</button>
+                    </form>
                 </div>
             )}
         </nav>

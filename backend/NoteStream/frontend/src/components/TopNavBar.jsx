@@ -1,13 +1,10 @@
-import {Link, useLocation, useMatch} from "react-router-dom";
-import {classes} from '../classes';
+import {Link, useLocation} from "react-router-dom";
 import "./TopNavBar.css";
 
-export default function TopNavBar({ isSidebarOpen, onSidebarToggle }) {
-    const match = useMatch("/class/:id");
+export default function TopNavBar({ isSidebarOpen, onSidebarToggle, onSignOut, email, busy }) {
     const { pathname } = useLocation();
-    const current = match ? classes.find((c) => c.id === Number(match.params.id)) : null;
-    const pageTitle = pathname === "/upload-materials" ? "New Note" : current?.name;
-    const pageTitle1 = pathname === "/search" ? "Search" : current?.name;
+    const pageTitles = { "/upload-materials": "New Note", "/search": "Search" };
+    const pageTitle = pageTitles[pathname];
     return (
         <header className="topnav">
             <div className="topnav-brand">
@@ -35,21 +32,30 @@ export default function TopNavBar({ isSidebarOpen, onSidebarToggle }) {
                 <h1>Note Stream</h1>
             </div>
 
-            {pageTitle1 && (<h2 className="class-title">{pageTitle1}</h2>)}{pageTitle && (<h2 className="class-title">{pageTitle}</h2>)}
+            {pageTitle && <h2 className="class-title">{pageTitle}</h2>}
 
-            <nav className="topnav-actions" aria-label="Main actions">
-                <Link to="/search" className="search-btn" aria-label="Search">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
-                        <path d="m16 16 4 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                    </svg>
-                </Link>
-                <Link to="/upload-materials" className="search-btn" aria-label="Upload">
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-                    </svg>
-                </Link>
-            </nav>
-        </header>
-    );
+      <nav className="topnav-actions" aria-label="Main actions">
+        <Link to="/search" className="search-btn" aria-label="Search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+            <path d="m16 16 4 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+          </svg>
+        </Link>
+        <Link to="/upload-materials" className="search-btn" aria-label="Upload">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
+          </svg>
+        </Link>
+        <button
+          type="button"
+          className="search-btn"
+          onClick={onSignOut}
+          disabled={busy}
+          aria-label={`Sign out of ${email}`}
+        >
+          Sign out
+        </button>
+      </nav>
+    </header>
+  );
 }

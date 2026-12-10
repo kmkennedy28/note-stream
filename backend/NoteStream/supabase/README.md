@@ -44,18 +44,22 @@ Topic names are unique ignoring case within an account.
 2. Create folders with `owner_id`, `workspace_id`, `name` and optional `parent_id`.
    PostgreSQL supplies their IDs. The default folder cannot be renamed, moved or
    deleted; the workspace cannot be deleted directly by a client.
-3. A later upload backend should reserve a material UUID and insert its metadata
-   with `status = 'uploading'` before upload. Use bucket `note-stream-materials`
-   and a fresh path `<owner UUID>/<material UUID>/<filename>`, with no `/` inside
-   the filename. Client uploads require their own prefix and a material-shaped
-   UUID path. They cannot overwrite or delete objects. The backend validates
-   actual MIME type, extension and size; table `kind` accepts `pdf`, `word`,
-   `powerpoint`, `text`, `audio` or `video`.
-4. Upload success advances the material to `processing`; failures record an error
-   and either retain a failed status for the owner or delete the material to queue
-   cleanup. The future backend writes extracted chunks, transcript text, topic
+3. Migration `20261210000000_material_uploads.sql` adds the authenticated upload
+   flow. `reserve_material_upload(folder, name, kind, mime_type, byte_size)`
+   verifies folder ownership and file metadata, creates a material UUID with
+   `status = 'uploading'`, and returns its storage path. Upload to private bucket
+   `note-stream-materials` at `<owner UUID>/<material UUID>/<filename>`, with no
+   `/` inside the filename. The client cannot overwrite or delete objects.
+   Supported extensions are PDF, Word/RTF, PowerPoint, text/CSV, common audio,
+   and common video formats; uploads are limited to 50 MiB.
+4. After Storage confirms the object, `complete_material_upload(material_id)`
+   verifies the object exists and advances the record to `processing`. A failed
+   Storage request can be marked with `fail_material_upload(material_id)`.
+   Actual MIME validation, extraction, transcript text, topic
    links and embeddings. Only publish `ready` after the intended processing
-   completes. Recordings remain in Storage alongside their transcript text.
+   completes. Those processing workers are not implemented yet, so uploaded
+   files remain in `processing` and are not returned by `visible_materials` or
+   search. Recordings remain in Storage alongside their transcript text.
 5. Use stable model identifiers, including revision/preprocessing settings when
    relevant. Store the vector's actual dimensions. Search with the same model
    and dimensions; incompatible dimensions are excluded before distance
@@ -79,6 +83,9 @@ requested IDs; keep service credentials on the server.
 | RPC | Arguments | Returns |
 | --- | --- | --- |
 | `initialize_account` | `p_username text`, `p_display_name text = null` | Workspace UUID. |
+| `reserve_material_upload` | `p_folder_id uuid`, `p_name text`, `p_kind text`, `p_mime_type text`, `p_byte_size bigint` | New `material_id` and `storage_path`. |
+| `complete_material_upload` | `p_material_id uuid` | New status (`processing`). |
+| `fail_material_upload` | `p_material_id uuid` | Marks an unfinished upload failed. |
 | `search_materials_keyword` | `p_query text`, `p_folder_id uuid = null`, `p_limit integer = 20` | Ranked source chunks. |
 | `search_materials_semantic` | `p_embedding vector`, `p_model text`, `p_folder_id uuid = null`, `p_limit integer = 20` | Ranked compatible source chunks. |
 
