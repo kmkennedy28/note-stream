@@ -40,14 +40,3 @@
     margin: 0 14px;
     font-weight: 600;
 }
-
-.workspace-name-form {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.workspace-page article {
-    margin-block: 16px;
-}

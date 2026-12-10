@@ -33,22 +33,8 @@
     border-radius: 16px;
     cursor: pointer;
 }
-.pill[aria-current="true"] {
+.pill.active {
     outline: 2px solid #07478a;
-}
-
-.sidebar-links form {
-    display: grid;
-    gap: 8px;
-}
-
-.sidebar-links input {
-    width: 100%;
-    min-width: 0;
-}
-
-.sidebar-links .pill {
-    overflow-wrap: anywhere;
 }
 
 @media (prefers-reduced-motion: reduce) {
