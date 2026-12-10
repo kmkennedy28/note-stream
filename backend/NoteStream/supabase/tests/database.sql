@@ -61,6 +61,21 @@ with f as (
   insert into public.folders(owner_id, workspace_id, parent_id, name)
   values (auth.uid(), pg_temp.fixture('alice_workspace'), pg_temp.fixture('parent'), 'Week 1') returning id
 ) select set_config('ns_test.child', id::text, true) from f;
+select set_config('ns_test.alice_upload', (
+  select material_id::text from public.reserve_material_upload(
+    pg_temp.fixture('child'), 'chosen.pdf', 'pdf', 'application/pdf', 123
+  )
+), true);
+select set_config('ns_test.alice_upload_path', (
+  select storage_path from public.materials where id = pg_temp.fixture('alice_upload')
+), true);
+select pg_temp.assert_true((select folder_id = pg_temp.fixture('child') and status = 'uploading'
+  from public.materials where id = pg_temp.fixture('alice_upload')), 'upload reservation saves metadata in the selected folder');
+select pg_temp.assert_true((select storage_path = pg_temp.fixture('alice')::text || '/' ||
+  pg_temp.fixture('alice_upload')::text || '/chosen.pdf'
+  from public.materials where id = pg_temp.fixture('alice_upload')), 'upload reservation creates an owner-scoped storage path');
+select pg_temp.expect_error('select * from public.reserve_material_upload(pg_temp.fixture(''alice_default''),''bad.exe'',''text'',''text/plain'',123)', '22023', 'unsupported uploads are rejected');
+select pg_temp.expect_error('select * from public.reserve_material_upload(pg_temp.fixture(''alice_default''),''large.pdf'',''pdf'',''application/pdf'',52428801)', '22023', 'uploads over 50 MiB are rejected');
 select pg_temp.expect_error('update public.folders set parent_id = pg_temp.fixture(''child'') where id = pg_temp.fixture(''parent'')', '23514', 'folder cycles are rejected');
 update public.folders set name = 'Week One', parent_id = null where id = pg_temp.fixture('child');
 select pg_temp.assert_true((select name = 'Week One' and parent_id is null from public.folders where id = pg_temp.fixture('child')), 'folders can be renamed and moved');
@@ -76,6 +91,7 @@ select set_config('ns_test.bob_workspace', public.initialize_account('bob_' || p
 select set_config('ns_test.bob_default', (select id::text from public.folders where is_default), true);
 select pg_temp.assert_true((select count(*) = 1 from public.profiles), 'Bob cannot read Alice profile');
 select pg_temp.assert_true((select count(*) = 1 from public.folders), 'Bob cannot read Alice folders');
+select pg_temp.expect_error('select * from public.reserve_material_upload(pg_temp.fixture(''alice_default''),''foreign.pdf'',''pdf'',''application/pdf'',123)', '42501', 'upload cannot target another owner folder');
 select pg_temp.expect_error('insert into public.folders(owner_id,workspace_id,name) values (pg_temp.fixture(''alice''),pg_temp.fixture(''alice_workspace''),''intruder'')', '42501', 'forged folder owner rejected');
 select pg_temp.expect_error('insert into public.folders(owner_id,workspace_id,parent_id,name) values (auth.uid(),pg_temp.fixture(''bob_workspace''),pg_temp.fixture(''parent''),''intruder'')', '23503', 'cross-owner folder parent rejected');
 select pg_temp.expect_error('insert into public.folders(owner_id,workspace_id,name) values (auth.uid(),pg_temp.fixture(''alice_workspace''),''intruder'')', '23503', 'cross-owner workspace rejected');
@@ -126,7 +142,7 @@ select pg_temp.expect_error('insert into public.chunk_embeddings(chunk_id,owner_
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', pg_temp.fixture('alice')::text, true);
-select pg_temp.assert_true((select count(*) = 4 from public.materials), 'Alice sees only her own material records');
+select pg_temp.assert_true((select count(*) = 5 from public.materials), 'Alice sees only her own material records');
 select pg_temp.assert_true((select count(*) = 2 from public.visible_materials), 'normal listings exclude failed and processing uploads');
 select pg_temp.assert_true((select count(*) = 2 from public.search_materials_keyword('physics')), 'keyword search excludes other users and unfinished uploads');
 select pg_temp.assert_true((select count(*) = 2 from public.search_materials_keyword('physics', pg_temp.fixture('parent'))), 'folder search includes descendants');
@@ -172,15 +188,21 @@ select pg_temp.expect_error('insert into public.summary_citations(owner_id,summa
 -- Check Storage RLS directly; this tests metadata policies, not actual object upload.
 insert into storage.objects(bucket_id,name)
 values ('note-stream-materials',pg_temp.fixture('alice')::text || '/' || pg_temp.fixture('alice_material')::text || '/notes.pdf'),
-       ('note-stream-materials',pg_temp.fixture('bob')::text || '/' || pg_temp.fixture('bob_material')::text || '/notes.txt');
+       ('note-stream-materials',pg_temp.fixture('bob')::text || '/' || pg_temp.fixture('bob_material')::text || '/notes.txt'),
+       ('note-stream-materials',current_setting('ns_test.alice_upload_path'));
 set local role authenticated;
+select pg_temp.assert_true(public.complete_material_upload(pg_temp.fixture('alice_upload')::uuid) = 'processing',
+  'uploaded files advance to processing only after Storage confirms the object');
+select pg_temp.assert_true((select status = 'processing' from public.materials
+  where id = pg_temp.fixture('alice_upload')), 'completed upload metadata remains visible to its owner');
+select pg_temp.expect_error('select public.complete_material_upload(pg_temp.fixture(''bob_material''))', '23514', 'upload completion cannot target another owner record');
 select pg_temp.assert_true((select material_id = pg_temp.fixture('audio') from public.search_materials_semantic('[1,0,0]','test-model',null,1)), 'important topics take priority in semantic search');
 select pg_temp.assert_true((select material_id = pg_temp.fixture('audio') from public.search_materials_keyword('physics',null,1)), 'important topics take priority in keyword search');
-select pg_temp.assert_true((select count(*) = 1 from storage.objects where bucket_id = 'note-stream-materials'), 'private storage hides other users objects');
+select pg_temp.assert_true((select count(*) = 2 from storage.objects where bucket_id = 'note-stream-materials'), 'private storage hides other users objects');
 select pg_temp.expect_error('insert into storage.objects(bucket_id,name) values (''note-stream-materials'',pg_temp.fixture(''bob'')::text || ''/'' || gen_random_uuid()::text || ''/forged.txt'')', '42501', 'storage cannot upload under another owner');
 select pg_temp.expect_error('insert into storage.objects(bucket_id,name) values (''note-stream-materials'',auth.uid()::text || ''/invalid/path.txt'')', '42501', 'storage requires a material UUID in the path');
 insert into storage.objects(bucket_id,name) values ('note-stream-materials',auth.uid()::text || '/' || gen_random_uuid()::text || '/new.txt');
-select pg_temp.assert_true((select count(*) = 2 from storage.objects where bucket_id = 'note-stream-materials'), 'valid private upload path accepted');
+select pg_temp.assert_true((select count(*) = 3 from storage.objects where bucket_id = 'note-stream-materials'), 'valid private upload path accepted');
 select pg_temp.expect_error('select * from public.storage_cleanup_jobs', '42501', 'cleanup jobs are backend-only');
 
 select set_config('request.jwt.claim.sub', pg_temp.fixture('bob')::text, true);
@@ -209,15 +231,15 @@ select pg_temp.assert_true((select count(*) = 0 from storage.objects where name 
 select pg_temp.expect_error('insert into storage.objects(bucket_id,name) values (''note-stream-materials'',pg_temp.fixture(''alice'')::text || ''/'' || pg_temp.fixture(''audio'')::text || ''/lecture.mp3'')', '42501', 'deleted storage paths cannot be reused');
 
 reset role;
-select pg_temp.assert_true((select count(*) = 4 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'recursive deletion queues every stored file');
+select pg_temp.assert_true((select count(*) = 5 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'recursive deletion queues every stored file');
 set local role service_role;
-select pg_temp.assert_true((select count(*) = 4 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'trusted backend can read cleanup jobs');
+select pg_temp.assert_true((select count(*) = 5 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'trusted backend can read cleanup jobs');
 reset role;
 delete from auth.users where id = pg_temp.fixture('alice');
 select pg_temp.assert_true((select count(*) = 0 from public.profiles where owner_id = pg_temp.fixture('alice')), 'account deletion cascades profile');
 select pg_temp.assert_true((select count(*) = 0 from public.folders where owner_id = pg_temp.fixture('alice')), 'account deletion can remove the protected default folder');
 select pg_temp.assert_true((select count(*) = 0 from public.summaries where owner_id = pg_temp.fixture('alice')), 'account deletion removes saved summaries');
-select pg_temp.assert_true((select count(*) = 4 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'cleanup jobs survive account deletion');
+select pg_temp.assert_true((select count(*) = 5 from public.storage_cleanup_jobs where owner_id = pg_temp.fixture('alice')), 'cleanup jobs survive account deletion');
 select pg_temp.assert_true((select count(*) = 1 from public.materials where owner_id = pg_temp.fixture('bob')), 'another account remains intact');
 
 set local role anon;

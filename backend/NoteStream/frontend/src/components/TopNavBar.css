@@ -1,0 +1,81 @@
+.topnav {
+    background: #07478a;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.topnav-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.sidebar-toggle {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    padding: 7px;
+    border: 0;
+    border-radius: 50%;
+    background: #f5efe9;
+    color: #07478a;
+    cursor: pointer;
+}
+.sidebar-toggle svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+}
+.sidebar-toggle:hover,
+.sidebar-toggle:focus-visible {
+    background: #e8dfd7;
+}
+.sidebar-toggle:focus-visible {
+    outline: 2px solid #f5efe9;
+    outline-offset: 2px;
+}
+.topnav h1 {
+    margin: 0;
+    color: #f5efe9;
+    font-family: "Playfair Display", serif;
+    font-weight: 700;
+}
+.topnav-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.search-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+    background: #f5efe9;
+    color: #07478a;
+    text-decoration: none;
+    border-radius: 50%;
+}
+.search-btn svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.search-btn:hover,
+.search-btn:focus-visible {
+    background: #e8dfd7;
+}
+.search-btn:focus-visible {
+    outline: 2px solid #f5efe9;
+    outline-offset: 2px;
+}
+
+.class-title {
+    font-family: var(--font-body);
+    color: var(--cream);
+    font-weight: 600;
+    font-size: 20px;
+    margin: 0;
+}

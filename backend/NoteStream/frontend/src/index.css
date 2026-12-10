@@ -6,6 +6,12 @@ body,
   width: 100%;
   min-width: 100%;
   min-height: 100%;
+
+  --blue-dark: #07478a;
+  --blue-light: #c8e6f9;
+  --cream: #f5efe9;
+  --font-body: "Montserrat", sans-serif;
+  --font-heading: "Playfair Display", serif;
 }
 
 body {

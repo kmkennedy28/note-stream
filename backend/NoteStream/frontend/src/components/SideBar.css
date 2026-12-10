@@ -1,0 +1,58 @@
+.sidebar {
+    flex: 0 0 175px;
+    background: #c8e6f9;
+    width: 175px;
+    padding: 24px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-sizing: border-box;
+    overflow: hidden;
+    transition: flex-basis 180ms ease, width 180ms ease, padding 180ms ease;
+}
+.sidebar.sidebar-closed {
+    flex-basis: 56px;
+    width: 56px;
+    padding: 16px 8px;
+}
+.sidebar-links {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+.pill {
+    background: #f5efe9;
+    color: #07478a;
+    font-family: "Montserrat", sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    text-align: center;
+    text-decoration: none;
+    padding: 6px 0;
+    border: none;
+    border-radius: 16px;
+    cursor: pointer;
+}
+.pill[aria-current="true"] {
+    outline: 2px solid #07478a;
+}
+
+.sidebar-links form {
+    display: grid;
+    gap: 8px;
+}
+
+.sidebar-links input {
+    width: 100%;
+    min-width: 0;
+}
+
+.sidebar-links .pill {
+    overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar {
+        transition: none;
+    }
+}

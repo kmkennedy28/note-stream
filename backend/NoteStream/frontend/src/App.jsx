@@ -1,26 +1,213 @@
-import './App.css'
+import { useEffect, useRef, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { loadWorkspace, result, supabase } from "./supabase.js";
+import TopNavBar from "./components/TopNavBar";
+import SideBar from "./components/SideBar";
+import Search from "./pages/Search";
+import UploadMaterials from "./pages/UploadMaterials";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import "./App.css";
 
-import SideBar from "./SideBar.jsx"
-import TopNavBar from "./TopNavBar.jsx";
+function Workspace({ user }) {
+  const navigate = useNavigate()
+  const [data, setData] = useState(undefined)
+  const [loading, setLoading] = useState(true)
+  const pending = useRef(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [folder, setFolder] = useState(null)
+  const [search, setSearch] = useState(null)
+  const [sidebar, setSidebar] = useState(true)
+  const { pathname } = useLocation()
 
-function App() {
+  useEffect(() => {
+    let active = true
+    loadWorkspace(user.id).then(value => { if (active) setData(value) })
+      .catch(err => { if (active) setError(err.message) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [user.id])
+
+  async function run(action) {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      await action()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      pending.current = false
+      setBusy(false)
+    }
+  }
+
+  function selectFolder(id) { setFolder(id); setSearch(null) }
+
+  async function refreshWorkspace() {
+    const workspaceData = await loadWorkspace(user.id)
+    setData(workspaceData)
+    setFolder(id => workspaceData.folders.some(item => item.id === id) ? id : null)
+    setSearch(null)
+  }
+
+  async function finishUpload(destinationId, shouldNavigate) {
+    const workspaceData = await loadWorkspace(user.id)
+    setData(workspaceData)
+    setFolder(destinationId)
+    setSearch(null)
+    if (shouldNavigate) navigate('/home')
+  }
+
+  async function createFolder(event) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const name = new FormData(form).get('name').trim()
+    if (!name) return
+    await run(async () => {
+      const created = await result(supabase.from('folders').insert({ owner_id: user.id, workspace_id: data.workspace.id, parent_id: folder, name }).select('id, name, parent_id').single())
+      setData(previous => ({ ...previous, folders: [...previous.folders, created].sort((a, b) => a.name.localeCompare(b.name)) }))
+      form.reset()
+      selectFolder(created.id)
+      setMessage('Folder saved.')
+    })
+  }
+
+  async function renameWorkspace(event) {
+    event.preventDefault()
+    const name = new FormData(event.currentTarget).get('name').trim()
+    if (!name) return
+    await run(async () => {
+      const workspace = await result(supabase.from('workspaces').update({ name }).eq('id', data.workspace.id).eq('owner_id', user.id).select('id, name').single())
+      setData(previous => ({ ...previous, workspace }))
+      setMessage('Workspace saved.')
+    })
+  }
+
+  function toggleImportance(material) {
+    return run(async () => {
+      const updated = await result(supabase.from('materials')
+        .update({ is_important: !material.is_important })
+        .eq('id', material.id)
+        .eq('owner_id', user.id)
+        .select('id, is_important')
+        .single())
+      setData(previous => ({
+        ...previous,
+        materials: previous.materials.map(item => item.id === updated.id ? { ...item, ...updated } : item),
+      }))
+    })
+  }
+
+  async function searchMaterials(event) {
+    event.preventDefault()
+    const query = new FormData(event.currentTarget).get('query').trim()
+    if (!query) { setSearch(null); return }
+    await run(async () => {
+      await result(supabase.from('search_history').insert({ owner_id: user.id, query, mode: 'keyword', folder_id: folder }))
+      const matches = await result(supabase.rpc('search_materials_keyword', { p_query: query, p_folder_id: folder, p_limit: 20 }))
+      setSearch({ query, matches })
+    })
+  }
+
   return (
-      <div className="app">
-
-          <TopNavBar />
-
-          <div className="appLayout">
-              <SideBar />
-
-            <main>
-              <h1>Note Stream</h1>
-
-
-            </main>
-          </div>
-
+    <div className="app-layout">
+      <TopNavBar
+        isSidebarOpen={sidebar}
+        onSidebarToggle={() => setSidebar(open => !open)}
+        onSignOut={() => run(() => result(supabase.auth.signOut()))}
+        busy={busy}
+        email={user.email}
+      />
+      <div className="app-body">
+        <SideBar isOpen={sidebar} workspace={data?.workspace} folders={data?.folders}
+          selectedFolder={folder} onSelect={selectFolder} onCreate={createFolder} busy={busy} />
+        <main className="app-main">
+          {error && <p role="alert">{error}</p>}
+          {message && <p role="status">{message}</p>}
+          {loading && <p role="status">Loading workspace...</p>}
+          {!loading && !data && pathname !== '/upload-materials' &&
+            <button disabled={busy} onClick={() => run(refreshWorkspace)}>Retry loading workspace</button>}
+          <Routes>
+            <Route path="/" element={<Navigate to="/home" replace />} />
+            <Route path="/home" element={
+              <>
+                {data && <Home
+                  workspace={data.workspace}
+                  folder={data.folders.find(item => item.id === folder)}
+                  materials={data.materials.filter(material => !folder || material.folder_id === folder)}
+                  onRename={renameWorkspace}
+                  onToggleImportance={toggleImportance}
+                  onRefresh={() => run(refreshWorkspace)}
+                  busy={busy}
+                />}
+              </>
+            } />
+            <Route path="/search" element={<Search onSearch={searchMaterials} search={search}
+              onClear={() => setSearch(null)} disabled={busy || !data} />} />
+            <Route path="/upload-materials" element={<UploadMaterials
+              workspace={data?.workspace}
+              folders={data?.folders ?? []}
+              selectedFolder={folder}
+              onSelectFolder={selectFolder}
+              onUploadComplete={finishUpload}
+              disabled={busy || loading || !data}
+            />} />
+            <Route path="*" element={<Navigate to="/home" replace />} />
+          </Routes>
+        </main>
       </div>
+    </div>
   )
 }
 
-export default App
+export default function App() {
+  const authPending = useRef(false)
+  const [session, setSession] = useState(null)
+  const [loading, setLoading] = useState(Boolean(supabase))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    supabase.auth.getSession().then(({ data, error: authError }) => {
+      if (!active) return
+      if (authError) setError(authError.message)
+      setSession(data.session)
+      setLoading(false)
+    }).catch(err => { if (active) { setError(err.message); setLoading(false) } })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (active) { setSession(nextSession); setLoading(false) }
+    })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [])
+
+  async function authenticate(event, signup) {
+    event.preventDefault()
+    if (!supabase || authPending.current) return
+    authPending.current = true
+    const fields = new FormData(event.currentTarget)
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const credentials = { email: fields.get('email').trim(), password: fields.get('password') }
+      if (signup) {
+        const { data, error: authError } = await supabase.auth.signUp(credentials)
+        if (authError) throw authError
+        if (!data.session) setMessage('Check your email to confirm your account, then sign in.')
+      } else {
+        await result(supabase.auth.signInWithPassword(credentials))
+      }
+    } catch (err) { setError(err.message) } finally { authPending.current = false; setBusy(false) }
+  }
+
+  if (loading) return <main role="status">Loading account...</main>
+  if (session) return <Workspace key={session.user.id} user={session.user} />
+
+  return <Login onSubmit={authenticate} busy={busy} error={error} message={message} configured={Boolean(supabase)} />
+}

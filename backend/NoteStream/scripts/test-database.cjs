@@ -31,6 +31,7 @@ async function main() {
       migration = migration.replace('create extension if not exists vector with schema extensions;', '-- pgvector replaced only in this isolated offline test');
     }
     await db.exec(migration);
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261210000000_material_uploads.sql'), 'utf8'));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/verify.sql'), 'utf8'));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/tests/database.sql'), 'utf8'), { onNotice });
     if (assertions < 70) throw new Error(`Expected at least 70 assertions; only observed ${assertions}`);
