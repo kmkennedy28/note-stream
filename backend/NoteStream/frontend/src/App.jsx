@@ -19,6 +19,7 @@ function Workspace({ user }) {
   const [message, setMessage] = useState('')
   const [folder, setFolder] = useState(null)
   const [search, setSearch] = useState(null)
+  const [searching, setSearching] = useState(false)
   const [sidebar, setSidebar] = useState(true)
   const { pathname } = useLocation()
 
@@ -108,6 +109,19 @@ function Workspace({ user }) {
     const query = new FormData(event.currentTarget).get('query').trim()
     if (!query) { setSearch(null); return }
     await run(async () => {
+      if (import.meta.env.VITE_HYBRID_SEARCH_ENABLED === 'true') {
+        setSearching(true)
+        setSearch(null)
+        try {
+          const response = await result(supabase.functions.invoke('hybrid-search', {
+            body: { query, folderId: folder, requestId: crypto.randomUUID() },
+          }))
+          setSearch({ query, matches: response.results, mode: response.mode })
+        } finally {
+          setSearching(false)
+        }
+        return
+      }
       await result(supabase.from('search_history').insert({ owner_id: user.id, query, mode: 'keyword', folder_id: folder }))
       const matches = await result(supabase.rpc('search_materials_keyword', { p_query: query, p_folder_id: folder, p_limit: 20 }))
       setSearch({ query, matches })
@@ -148,7 +162,7 @@ function Workspace({ user }) {
               </>
             } />
             <Route path="/search" element={<Search onSearch={searchMaterials} search={search}
-              onClear={() => setSearch(null)} disabled={busy || !data} />} />
+              onClear={() => setSearch(null)} loading={searching} materials={data?.materials ?? []} disabled={busy || !data} />} />
             <Route path="/upload-materials" element={<UploadMaterials
               workspace={data?.workspace}
               folders={data?.folders ?? []}

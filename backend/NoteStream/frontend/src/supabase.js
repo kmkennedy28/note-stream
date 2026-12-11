@@ -33,7 +33,7 @@ export async function loadWorkspace(user) {
   }
   const [folders, materials] = await Promise.all([
     allRows(() => supabase.from('folders').select('id, name, parent_id, is_default').eq('owner_id', user).eq('workspace_id', workspace.id)),
-    allRows(() => supabase.from('materials').select('id, name, kind, folder_id, is_important, created_at, status, processing_error').eq('owner_id', user)),
+    allRows(() => supabase.from('materials').select('id, name, kind, folder_id, is_important, created_at, status, processing_error, storage_bucket, storage_path').eq('owner_id', user)),
   ])
   folders.sort((a, b) => a.name.localeCompare(b.name))
   materials.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))

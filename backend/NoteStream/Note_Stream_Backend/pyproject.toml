@@ -3,5 +3,9 @@ name = "note-stream-backend"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
+    "openai",
+    "httpx",
+    "pypdf",
+    "supabase",
     "fastapi[standard]>=0.162.0",
 ]

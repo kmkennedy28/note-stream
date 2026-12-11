@@ -1,4 +1,6 @@
-﻿import "./Home.css";
+import "./Home.css";
+import MaterialConversions from "../components/MaterialConversions";
+import MaterialViewer from "../components/MaterialViewer";
 
 export default function Home({ workspace, folder, materials, onRename, onToggleImportance, onRefresh, busy }) {
     return (
@@ -25,6 +27,9 @@ export default function Home({ workspace, folder, materials, onRename, onToggleI
                     <button type="button" disabled={busy} onClick={() => onToggleImportance(material)}>
                         {material.is_important ? "Remove importance" : "Mark important"}
                     </button>
+                    <MaterialViewer material={material} />
+                    {["pdf", "word", "powerpoint", "text", "audio", "video"].includes(material.kind) &&
+                        <MaterialConversions material={material} />}
                 </article>
             ))}
             <button type="button" disabled={busy} onClick={onRefresh}>Refresh</button>

@@ -1,22 +1,11 @@
 import { useRef, useState } from "react";
 import { result, supabase } from "../supabase.js";
 import "./UploadMaterials.css";
+import { isMediaKind, MEDIA_MAX_BYTES, transcribeMedia } from "../transcription.js";
+
+import { acceptedFiles, materialFormat } from "../materialFormats.js";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
-const FILE_KINDS = {
-    pdf: ["pdf"],
-    word: ["doc", "docx", "rtf"],
-    powerpoint: ["ppt", "pptx"],
-    text: ["txt", "md", "csv"],
-    audio: ["mp3", "wav", "m4a", "aac", "ogg", "flac"],
-    video: ["mp4", "mov", "webm", "m4v", "avi"],
-};
-const ACCEPTED_FILES = Object.values(FILE_KINDS).flatMap(extensions => extensions.map(ext => `.${ext}`)).join(",");
-
-function classifyFile(file) {
-    const extension = file.name.split(".").pop()?.toLowerCase();
-    return Object.entries(FILE_KINDS).find(([, extensions]) => extensions.includes(extension))?.[0];
-}
 
 function folderLabel(folder, folders) {
     const byId = new Map(folders.map(item => [item.id, item]));
@@ -41,6 +30,7 @@ export default function UploadMaterials({
     const [files, setFiles] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const [uploadStage, setUploadStage] = useState(0);
     const [uploadError, setUploadError] = useState("");
     const [uploadMessage, setUploadMessage] = useState("");
     const fileInputRef = useRef(null);
@@ -78,10 +68,12 @@ export default function UploadMaterials({
         const completed = [];
         const failures = [];
 
-        for (const file of files) {
-            const kind = classifyFile(file);
-            if (!kind || file.size < 1 || file.size > MAX_FILE_SIZE) {
-                failures.push(`${file.name}: unsupported format or file size (maximum 50 MiB).`);
+        for (const [index, file] of files.entries()) {
+            setUploadStage(index + 1);
+            const format = materialFormat(file.name);
+            const kind = format?.kind;
+            if (!kind || file.size < 1 || file.size > (isMediaKind(kind) ? MEDIA_MAX_BYTES : MAX_FILE_SIZE)) {
+                failures.push(`${file.name}: unsupported format or file size (25 MB for media, 50 MiB for other files).`);
                 continue;
             }
 
@@ -91,7 +83,7 @@ export default function UploadMaterials({
                     p_folder_id: destinationId,
                     p_name: file.name,
                     p_kind: kind,
-                    p_mime_type: file.type || "application/octet-stream",
+                    p_mime_type: format.mime,
                     p_byte_size: file.size,
                 }));
                 reservation = reservations?.[0];
@@ -101,7 +93,7 @@ export default function UploadMaterials({
                 const { error } = await supabase.storage
                     .from("note-stream-materials")
                     .upload(reservation.storage_path, file, {
-                        contentType: file.type || "application/octet-stream",
+                        contentType: kind === "text" || format.extension === "svg" ? "application/octet-stream" : format.mime,
                         upsert: false,
                     });
                 if (error) throw error;
@@ -125,6 +117,10 @@ export default function UploadMaterials({
                     p_material_id: reservation.material_id,
                 }));
                 completed.push(file);
+                if (isMediaKind(kind)) {
+                    // The material card can recover a queued job if this request is interrupted.
+                    void transcribeMedia(reservation.material_id).catch(() => {});
+                }
             } catch (error) {
                 failures.push(`${file.name}: uploaded to storage, but could not finalize its workspace record: ${error.message}`);
             }
@@ -166,7 +162,7 @@ export default function UploadMaterials({
                         className="upload-file-input"
                         type="file"
                         multiple
-                        accept={ACCEPTED_FILES}
+                        accept={acceptedFiles}
                         onChange={handleFileSelection}
                         aria-label="Select files to upload"
                         disabled={disabled || uploading}
@@ -199,7 +195,8 @@ export default function UploadMaterials({
                         <span className="upload-dropzone-divider">or</span>
                         <span className="upload-browse-label">Browse files</span>
                         <span id="upload-hint" className="upload-hint">
-                            You can select multiple files
+                            PDFs, Office documents, spreadsheets, slides, text, and images up to 50 MiB.
+                            Audio and video up to 25 MB are sent to AssemblyAI for transcription.
                         </span>
                     </button>
 
@@ -234,7 +231,7 @@ export default function UploadMaterials({
                     )}
                     <button className="upload-submit" type="button" onClick={uploadFiles}
                         disabled={disabled || uploading || files.length === 0 || !destinationId}>
-                        {uploading ? "Uploading..." : "Confirm folder & upload"}
+                        {uploading ? `Uploading ${uploadStage} of ${files.length}…` : "Confirm folder & upload"}
                     </button>
                     {uploadMessage && <p role="status" className="upload-message">{uploadMessage}</p>}
                     {uploadError && <p role="alert" className="upload-error">{uploadError}</p>}
