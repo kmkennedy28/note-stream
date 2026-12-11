@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import httpx
 from supabase import acreate_client
 
-from conversion_worker import document_sections
+from document_extraction import document_sections
 
 LOG = logging.getLogger(__name__)
 CONFIG = "gte-small-v1"

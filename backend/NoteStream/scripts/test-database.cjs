@@ -36,6 +36,7 @@ async function main() {
     await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261212000000_groq_transcription.sql"), "utf8"));
     await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261213000000_assemblyai_transcription.sql"), "utf8"));
     await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261217000000_material_previews.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261218000000_retire_legacy_conversions.sql"), "utf8"));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/verify.sql'), 'utf8'));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/tests/database.sql'), 'utf8'), { onNotice });
     if (assertions < 70) throw new Error(`Expected at least 70 assertions; only observed ${assertions}`);

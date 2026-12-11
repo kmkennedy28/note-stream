@@ -2,17 +2,14 @@
 set -Eeuo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-project_url="https://hioxdshycdueykoplqgy.supabase.co"
 
 if [[ "${1:-}" == "--help" ]]; then
   cat <<'HELP'
 Usage: ./scripts/start-local.sh [--keyword-only | --hybrid]
 
-Starts the current frontend, local FastAPI, and hybrid indexing by default.
-The existing OpenAI conversion worker also starts when OPENAI_API_KEY is set.
---keyword-only disables hybrid search and indexing. --hybrid selects the default.
+Starts the frontend and local FastAPI in keyword-only mode by default.
+--hybrid enables hybrid search and indexing.
 
-Frontend auth: set VITE_SUPABASE_PUBLISHABLE_KEY or use frontend/.env.local.
 Search worker: export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI.
 Optional: set NOTESTREAM_WEB_PORT or NOTESTREAM_API_PORT (defaults: 5173 and 8000).
 Optional: export GTE_SMALL_TOKENIZER_FILE to use an existing tokenizer file.
@@ -28,7 +25,7 @@ if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) ))
   exit 1
 fi
 
-mode=hybrid
+mode=keyword
 case "${1:-}" in
   "") ;;
   --keyword-only) mode=keyword ;;
@@ -46,12 +43,7 @@ for executable in node npm uv curl; do
     exit 1
   }
 done
-if [[ -z "${VITE_SUPABASE_PUBLISHABLE_KEY:-}" ]] &&
-   ! grep -Eq '^[[:space:]]*VITE_SUPABASE_PUBLISHABLE_KEY[[:space:]]*=[[:space:]]*[^[:space:]]' \
-     "$root/frontend/.env.local" "$root/frontend/.env" 2>/dev/null; then
-  printf 'Set VITE_SUPABASE_PUBLISHABLE_KEY or add it to frontend/.env.local.\n' >&2
-  exit 1
-fi
+project_url="$(node -p 'require(process.argv[1]).url' "$root/frontend/supabase.config.json")"
 
 web_port="${NOTESTREAM_WEB_PORT:-5173}"
 api_port="${NOTESTREAM_API_PORT:-8000}"
@@ -87,7 +79,8 @@ if [[ "$mode" == hybrid ]]; then
   hybrid=true
 fi
 
-if [[ "$hybrid" == true || -n "${OPENAI_API_KEY:-}" ]]; then
+if [[ "$hybrid" == true ]]; then
+  project_ref="${project_url#https://}"
   if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
     supabase_cli="$(command -v supabase || true)"
     bundled_cli="$root/Note_Stream_Backend/node_modules/.bin/supabase"
@@ -97,7 +90,7 @@ if [[ "$hybrid" == true || -n "${OPENAI_API_KEY:-}" ]]; then
     if [[ -n "$supabase_cli" ]]; then
       # Capture the key directly into this process. Keep it out of stdout and files.
       SUPABASE_SERVICE_ROLE_KEY="$(
-        "$supabase_cli" projects api-keys --project-ref hioxdshycdueykoplqgy -o json 2>/dev/null |
+        "$supabase_cli" projects api-keys --project-ref "${project_ref%%.*}" -o json 2>/dev/null |
           node -e '
             const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
             const key = data.find(row => row.name === "service_role")?.api_key;
@@ -169,18 +162,11 @@ if [[ "$hybrid" == true ]]; then
   pids+=("$!")
 fi
 
-if [[ -n "${OPENAI_API_KEY:-}" ]]; then
-  (
-    cd -- "$root/Note_Stream_Backend"
-    exec uv run --frozen python conversion_worker.py
-  ) &
-  pids+=("$!")
-fi
 
 (
   cd -- "$root/frontend"
   # Only public settings are needed in the frontend process.
-  unset SUPABASE_SERVICE_ROLE_KEY OPENAI_API_KEY
+  unset SUPABASE_SERVICE_ROLE_KEY
   export NOTESTREAM_API_PORT="$api_port"
   export VITE_SUPABASE_URL="$project_url" VITE_HYBRID_SEARCH_ENABLED="$hybrid"
   exec node_modules/.bin/vite --host 127.0.0.1 --port "$web_port" --strictPort
@@ -207,9 +193,6 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 printf 'Frontend: http://127.0.0.1:%s\nFastAPI: http://127.0.0.1:%s\nSupabase: %s\n' "$web_port" "$api_port" "$project_url"
-if [[ -z "${OPENAI_API_KEY:-}" ]]; then
-  printf 'OpenAI conversion worker is disabled. Set OPENAI_API_KEY for its narration and translation actions.\n'
-fi
 if wait -n; then
   printf 'A NoteStream process stopped. Shutting down.\n' >&2
   exit 1

@@ -1,5 +1,6 @@
 import "./Home.css";
-import MaterialConversions from "../components/MaterialConversions";
+import MaterialTranscription from "../components/MaterialTranscription";
+import { isMediaKind } from "../transcription.js";
 import MaterialViewer from "../components/MaterialViewer";
 
 export default function Home({ workspace, folder, materials, onRename, onToggleImportance, onRefresh, busy }) {
@@ -28,8 +29,8 @@ export default function Home({ workspace, folder, materials, onRename, onToggleI
                         {material.is_important ? "Remove importance" : "Mark important"}
                     </button>
                     <MaterialViewer material={material} />
-                    {["pdf", "word", "powerpoint", "text", "audio", "video"].includes(material.kind) &&
-                        <MaterialConversions material={material} />}
+                    {isMediaKind(material.kind) &&
+                        <MaterialTranscription material={material} />}
                 </article>
             ))}
             <button type="button" disabled={busy} onClick={onRefresh}>Refresh</button>

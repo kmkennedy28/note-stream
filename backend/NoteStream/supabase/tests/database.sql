@@ -195,15 +195,13 @@ select pg_temp.assert_true(public.complete_material_upload(pg_temp.fixture('alic
   'uploaded files advance to ready only after Storage confirms the object');
 select pg_temp.assert_true((select status = 'ready' from public.materials
   where id = pg_temp.fixture('alice_upload')), 'completed upload metadata remains visible to its owner');
-select pg_temp.assert_true(
-  (public.enqueue_material_conversion(pg_temp.fixture('alice_upload'), 'narrate')).status = 'queued',
-  'owners can queue narration for an uploaded document');
-select pg_temp.assert_true(
-  (public.enqueue_material_conversion(pg_temp.fixture('alice_upload'), 'narrate')).id =
-    (select id from public.material_conversions where material_id = pg_temp.fixture('alice_upload')),
-  'duplicate conversion requests reuse the original job');
-select pg_temp.expect_error('select * from public.claim_material_conversion()', '42501', 'only the backend claims jobs');
-select pg_temp.expect_error('select public.enqueue_material_conversion(pg_temp.fixture(''bob_material''), ''narrate'')', '42501', 'conversion rejects another owner material');
+select pg_temp.expect_error('select public.enqueue_material_conversion(pg_temp.fixture(''alice_upload''), ''narrate'')',
+  '42883', 'the legacy conversion queue is unavailable');
+reset role;
+select pg_temp.expect_error(
+  'insert into public.material_conversions(material_id, owner_id, action) values (pg_temp.fixture(''alice_upload''), pg_temp.fixture(''alice''), ''translate'')',
+  '23514', 'the database rejects non-transcription jobs');
+set local role authenticated;
 savepoint assemblyai_transcription;
 select pg_temp.expect_error(
   'select public.reserve_material_upload(pg_temp.fixture(''child''), ''big.mp3'', ''audio'', ''audio/mpeg'', 25000001)',
@@ -250,8 +248,8 @@ select pg_temp.assert_true(
   (select claim_token <> pg_temp.fixture('assemblyai_lease')
    from public.claim_assemblyai_transcription(pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), true)),
   'an expired claim can be recovered');
-select pg_temp.assert_true(not public.finish_material_conversion(pg_temp.fixture('assemblyai_job'),
-  pg_temp.fixture('assemblyai_lease'), 'stale', array['stale'], null, null, 'en'),
+select pg_temp.assert_true(not public.complete_assemblyai_transcription(pg_temp.fixture('assemblyai_job'),
+  pg_temp.fixture('assemblyai_lease'), 'stale-job', 'stale', array['stale'], 'en', null, 1),
   'an expired invocation cannot overwrite a newer claim');
 select pg_temp.assert_true(public.register_assemblyai_transcription(id, lease, 'provider-job-1'),
   'submission stores the provider job ID') from public.material_conversions where id = pg_temp.fixture('assemblyai_job');

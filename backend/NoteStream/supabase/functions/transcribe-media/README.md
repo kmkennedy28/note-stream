@@ -31,6 +31,4 @@ Free credits are finite, and exhausted credits surface as a transcription failur
 
 Run `supabase/verify_assemblyai_transcription.sql` after migration. Verify with a
 short MP3 and MP4 while using an authenticated NoteStream test account. Close the
-app after one submission and confirm completion on reopening. The previous Python
-worker is unnecessary for transcription and remains available for legacy
-translation and read-aloud.
+app after one submission and confirm completion on reopening.

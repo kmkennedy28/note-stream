@@ -17,7 +17,7 @@ export default function Login({ onSubmit, busy, error, message, configured }) {
                     Note Stream
                 </Typography>
 
-                {!configured && <Alert severity="warning">Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY in .env.local, then restart Vite.</Alert>}
+                {!configured && <Alert severity="warning">Check the Supabase project settings in supabase.config.json.</Alert>}
                 {error && <Alert severity="error">{error}</Alert>}
                 {message && <Alert severity="info" role="status">{message}</Alert>}
                 <TextField label="Email" name="email" type="email" autoComplete="email" required fullWidth />

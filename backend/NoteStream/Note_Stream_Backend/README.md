@@ -30,24 +30,6 @@ uv run fastapi deploy
 - [FastAPI Documentation](https://fastapi.tiangolo.com)
 - [FastAPI Cloud](https://fastapicloud.com)
 
-## Material conversions
-
-Apply the Supabase migrations in order. Start the worker separately from FastAPI
-with `uv run python conversion_worker.py`. Set `SUPABASE_URL`,
-`SUPABASE_SERVICE_ROLE_KEY`, and `OPENAI_API_KEY` in the worker environment.
-The OpenAI project needs access to GPT-Transcribe, GPT-6.1 Terra, and
-GPT-Realtime-2.1 mini.
-
-Install FFmpeg with MP3 encoding support, LibreOffice Writer and Impress, and
-util-linux in the Linux worker image. Enable unprivileged user and network
-namespaces for Office conversion. Run the worker as a non-root user with
-bounded CPU, memory, temporary disk, and process limits. Office conversion
-fails if it cannot start in an isolated network namespace.
-
-After deploying the worker in staging, use each conversion action on a
-representative upload. Check queued and failed job counts in
-`material_conversions` and worker logs for provider errors.
-
 ## In-app file previews
 
 The workspace and search results open the same viewer. PDFs, text, images, and

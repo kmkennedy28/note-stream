@@ -47,8 +47,9 @@ Build the staging frontend with `VITE_HYBRID_SEARCH_ENABLED=true npm --prefix fr
 
 ## Local laptop launcher
 
-From the application root, run `./scripts/start-local.sh` to start Vite, FastAPI,
-and the search worker against `hioxdshycdueykoplqgy`. The launcher requires Bash
-4.3+, Node/npm, and uv. Sign in to the Supabase CLI or export the project's service-role key in the shell, then
-supply the publishable key in `frontend/.env.local` or in the shell.
-Keep the service-role key out of frontend environment files. The launcher enables hybrid search by default. Use `--keyword-only` to start without the search worker. Set `NOTESTREAM_WEB_PORT` or `NOTESTREAM_API_PORT` to use different local ports. Press Ctrl+C to stop the local processes.
+From the application root, run `bash scripts/start-local.sh --hybrid` to start Vite,
+FastAPI, and the search worker. The launcher reads the team's hosted project
+settings from `frontend/supabase.config.json`. Sign in to the Supabase CLI with
+access to that project so the worker can authenticate. Run the launcher without
+`--hybrid` for keyword-only search. Set `NOTESTREAM_WEB_PORT` or
+`NOTESTREAM_API_PORT` to use different local ports. Press Ctrl+C to stop.

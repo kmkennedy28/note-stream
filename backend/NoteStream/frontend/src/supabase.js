@@ -1,7 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
-const url = import.meta.env.VITE_SUPABASE_URL
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+import config from '../supabase.config.json'
+
+const url = import.meta.env.VITE_SUPABASE_URL || config.url
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || config.publishableKey
 export const supabase = url && key ? createClient(url, key) : null
 
 export async function result(request) {

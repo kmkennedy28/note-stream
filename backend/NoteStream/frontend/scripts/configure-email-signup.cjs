@@ -1,14 +1,10 @@
 // Run with: node --env-file=../Note_Stream_Backend/.env scripts/configure-email-signup.cjs
-const fs = require('node:fs');
-const path = require('node:path');
+const { url, publishableKey: key } = require('../supabase.config.json');
 
 async function main() {
-  const env = fs.readFileSync(path.join(__dirname, '../.env.local'), 'utf8');
-  const url = env.match(/^VITE_SUPABASE_URL\s*=\s*["']?([^\s"']+)/m)?.[1];
   const project = new URL(url).hostname.split('.')[0];
-  const key = env.match(/^VITE_SUPABASE_PUBLISHABLE_KEY\s*=\s*["']?([^\s"']+)/m)?.[1];
   const token = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!key || !/^[a-z]{20}$/.test(project)) throw new Error('Missing publishable key or hosted project URL in .env.local.');
+  if (!key || !/^[a-z]{20}$/.test(project)) throw new Error('Missing publishable key or hosted project URL in supabase.config.json.');
   async function checkPublicSettings() {
     const response = await fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, {
       headers: { apikey: key }, signal: AbortSignal.timeout(30000),
