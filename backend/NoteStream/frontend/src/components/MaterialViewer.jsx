@@ -138,9 +138,25 @@ export default function MaterialViewer({ material, match, label }) {
 
     const kind = materialFormat(material.name)?.kind;
     const buttonLabel = label ?? (kind === "audio" ? "Play audio" : kind === "video" ? "Play video" : "View file");
+    const showOpenIcon = kind !== "audio" && kind !== "video";
 
     return <>
-        <button type="button" onClick={() => setOpen(true)}>{buttonLabel}</button>
+        <button
+            type="button"
+            className={showOpenIcon ? "search-btn material-open-trigger" : undefined}
+            onClick={() => setOpen(true)}
+            aria-label={showOpenIcon ? buttonLabel : undefined}
+            title={showOpenIcon ? buttonLabel : undefined}
+        >
+            {showOpenIcon ? (
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                        d="M13 3h8v8h-2V6.41l-9.29 9.3-1.42-1.42 9.3-9.29H13V3ZM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+                        fill="currentColor"
+                    />
+                </svg>
+            ) : buttonLabel}
+        </button>
         <dialog ref={dialog} className="material-viewer" aria-labelledby={titleId} onClose={() => setOpen(false)}>
             <header>
                 <h2 id={titleId}>{material.name}</h2>

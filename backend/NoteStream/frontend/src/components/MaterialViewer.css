@@ -4,6 +4,8 @@
     padding: 1rem;
     border: 0;
     border-radius: 12px;
+    background: var(--cream);
+    color: var(--blue-dark);
     box-shadow: 0 12px 48px #0004;
 }
 
@@ -22,6 +24,27 @@
 .material-viewer h2 {
     margin: 0;
     overflow-wrap: anywhere;
+    font-family: var(--font-body);
+}
+
+.material-viewer button {
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--blue-dark);
+    color: var(--cream);
+    font: 700 0.9rem var(--font-body);
+    cursor: pointer;
+}
+
+.material-viewer button:hover,
+.material-viewer button:focus-visible {
+    background: #0b5aa7;
+}
+
+.material-viewer button:focus-visible {
+    outline: 2px solid var(--blue-dark);
+    outline-offset: 2px;
 }
 
 .material-viewer iframe,
@@ -43,7 +66,7 @@
 .material-viewer pre {
     max-height: 65dvh;
     overflow: auto;
-    background: #f3f6fa;
+    background: #fff;
     padding: 1rem;
 }
 
