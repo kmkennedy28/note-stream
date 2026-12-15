@@ -2,11 +2,12 @@
     position: relative;
     background: #07478a;
     padding: 12px 20px;
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
     align-items: center;
 }
 .topnav-brand {
+    grid-column: 1;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -43,9 +44,36 @@
     font-weight: 700;
 }
 .topnav-actions {
+    grid-column: 4;
+    grid-row: 1;
     display: flex;
     align-items: center;
     gap: 10px;
+}
+.topnav-notification {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: center;
+    max-width: 100%;
+    margin: 0 12px;
+    padding: 8px 14px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #f5efe9;
+    color: #07478a;
+    box-shadow: 0 3px 12px rgb(0 0 0 / 18%);
+    font-size: 0.9rem;
+    line-height: 1.25;
+    text-align: center;
+    text-overflow: ellipsis;
+    transition: opacity 300ms ease, transform 300ms ease;
+}
+.topnav-notification-error {
+    color: #8e2525;
+}
+.topnav-notification.is-fading {
+    opacity: 0;
+    transform: translateY(-4px);
 }
 .search-btn {
     display: inline-flex;
@@ -168,13 +196,14 @@
 }
 
 .class-title {
-    position: absolute;
-    left: 50%;
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    min-width: 0;
     max-width: calc(100% - 360px);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    transform: translateX(-50%);
     font-family: var(--font-body);
     color: var(--cream);
     font-weight: 600;
@@ -183,8 +212,42 @@
 }
 
 @media (max-width: 640px) {
+    .topnav {
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        column-gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .topnav-brand {
+        gap: 8px;
+    }
+
+    .topnav-brand h1 {
+        font-size: 1.1rem;
+    }
+
+    .topnav-actions {
+        grid-column: 3;
+    }
+
+    .topnav-notification {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: stretch;
+        margin: 8px 0 0;
+    }
+
     .class-title {
-        max-width: calc(100% - 240px);
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: center;
+        max-width: 100%;
         font-size: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .topnav-notification {
+        transition: none;
     }
 }

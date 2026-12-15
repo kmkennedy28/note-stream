@@ -87,6 +87,8 @@ requested IDs; keep service credentials on the server.
 | `complete_material_upload` | `p_material_id uuid` | New status (`processing`). |
 | `fail_material_upload` | `p_material_id uuid` | Marks an unfinished upload failed. |
 | `search_materials_keyword` | `p_query text`, `p_folder_id uuid = null`, `p_limit integer = 20` | Ranked source chunks. |
+| `search_materials_literal` | `p_query text`, `p_limit integer = 20` | Literal text matches from current indexed chunks owned by the caller. |
+| `search_material_names_keyword` | `p_query text`, `p_limit integer = 20` | Matching ready material names for the signed-in user. |
 | `search_materials_semantic` | `p_embedding vector`, `p_model text`, `p_folder_id uuid = null`, `p_limit integer = 20` | Ranked compatible source chunks. |
 
 Each search result has `chunk_id`, `material_id`, `material_name`, `excerpt`

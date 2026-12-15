@@ -67,6 +67,7 @@
 .folder-create {
     position: relative;
     flex: 0 0 auto;
+    margin-top: auto;
 }
 
 .folder-create > .pill {

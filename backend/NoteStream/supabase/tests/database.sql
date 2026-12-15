@@ -128,6 +128,8 @@ values (pg_temp.fixture('alice'), pg_temp.fixture('alice_material'), 0, 'Physics
        (pg_temp.fixture('alice'), pg_temp.fixture('processing_material'), 0, 'Physics from an unfinished upload.', 1);
 insert into public.document_chunks(owner_id,material_id,ordinal,content,start_seconds,end_seconds)
 values (pg_temp.fixture('alice'), pg_temp.fixture('audio'), 0, 'Physics lecture on momentum.', 10, 20);
+insert into public.document_chunks(owner_id,material_id,ordinal,content)
+values (pg_temp.fixture('alice'), pg_temp.fixture('alice_material'), 1, 'The audience can review this example.');
 select set_config('ns_test.alice_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('alice_material')), true);
 select set_config('ns_test.bob_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('bob_material')), true);
 select set_config('ns_test.audio_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('audio')), true);
@@ -145,6 +147,7 @@ select set_config('request.jwt.claim.sub', pg_temp.fixture('alice')::text, true)
 select pg_temp.assert_true((select count(*) = 5 from public.materials), 'Alice sees only her own material records');
 select pg_temp.assert_true((select count(*) = 2 from public.visible_materials), 'normal listings exclude failed and processing uploads');
 select pg_temp.assert_true((select count(*) = 2 from public.search_materials_keyword('physics')), 'keyword search excludes other users and unfinished uploads');
+select pg_temp.assert_true((select material_id = pg_temp.fixture('alice_material') from public.search_materials_literal('audience')), 'literal search finds exact words in owned indexed text');
 select pg_temp.assert_true((select count(*) = 2 from public.search_materials_keyword('physics', pg_temp.fixture('parent'))), 'folder search includes descendants');
 select pg_temp.assert_true((select count(*) = 0 from public.search_materials_keyword('physics', pg_temp.fixture('bob_default'))), 'foreign folder search is empty');
 select pg_temp.assert_true((select page_number = 2 from public.search_materials_keyword('energy')), 'search returns source page');
@@ -158,6 +161,7 @@ select pg_temp.expect_error('select * from public.search_materials_semantic(''[0
 select pg_temp.expect_error('insert into public.chunk_embeddings(chunk_id,owner_id,model,dimensions,embedding) values (pg_temp.fixture(''alice_chunk''),auth.uid(),''forged'',3,''[1,0,0]'')', '42501', 'clients cannot forge embeddings');
 update public.materials set name = 'Renamed notes', is_important = true where id = pg_temp.fixture('alice_material');
 select pg_temp.assert_true((select name = 'Renamed notes' and is_important from public.materials where id = pg_temp.fixture('alice_material')), 'materials support renaming and importance');
+select pg_temp.assert_true((select material_id = pg_temp.fixture('alice_material') from public.search_material_names_keyword('renamed')), 'filename search returns matching owned materials');
 select pg_temp.assert_true((select material_id = pg_temp.fixture('alice_material') from public.search_materials_keyword('physics',null,1)), 'important sources take priority in keyword search');
 update public.materials set folder_id = pg_temp.fixture('alice_default') where id = pg_temp.fixture('alice_material');
 select pg_temp.assert_true((select count(*) = 1 from public.search_materials_keyword('physics',pg_temp.fixture('parent'))), 'moving a material changes folder search scope');

@@ -64,33 +64,35 @@ export default function SideBar({ isOpen, workspace, folders = [], selectedFolde
                 <div className="sidebar-links">
                     <Link to="/home" className="pill" aria-current={selectedFolder === null || undefined}
                         onClick={() => onSelect(null)}>{workspace.name}</Link>
-                    <div className="folder-create" ref={createRef}>
-                        <button type="button" className="pill add" disabled={busy}
-                            aria-expanded={createOpen} aria-controls="folder-create-options"
-                            onClick={() => setCreateOpen(open => !open)}>
-                            Add folder
-                        </button>
-                        {createOpen && (
-                            <form className="folder-create-options" id="folder-create-options" onSubmit={submitCreate}>
-                                <label htmlFor="folder-name">New folder</label>
-                                <input id="folder-name" name="name" required maxLength={200} autoFocus />
-                                <label htmlFor="folder-parent">Place inside</label>
-                                <select id="folder-parent" name="parent_id" defaultValue="">
-                                    <option value="">Workspace root</option>
-                                    {folders.map(folder => (
-                                        <option key={folder.id} value={folder.id}>
-                                            {folder.parent_id ? "> " : ""}{folder.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <div className="folder-create-actions">
-                                    <button type="button" onClick={() => setCreateOpen(false)} disabled={busy}>Cancel</button>
-                                    <button type="submit" disabled={busy}>Create</button>
-                                </div>
-                            </form>
-                        )}
-                    </div>
                     {renderFolders()}
+                </div>
+            )}
+            {expanded && workspace && (
+                <div className="folder-create" ref={createRef}>
+                    <button type="button" className="pill add" disabled={busy}
+                        aria-expanded={createOpen} aria-controls="folder-create-options"
+                        onClick={() => setCreateOpen(open => !open)}>
+                        Add folder
+                    </button>
+                    {createOpen && (
+                        <form className="folder-create-options" id="folder-create-options" onSubmit={submitCreate}>
+                            <label htmlFor="folder-name">New folder</label>
+                            <input id="folder-name" name="name" required maxLength={200} autoFocus />
+                            <label htmlFor="folder-parent">Place inside</label>
+                            <select id="folder-parent" name="parent_id" defaultValue="">
+                                <option value="">Workspace root</option>
+                                {folders.map(folder => (
+                                    <option key={folder.id} value={folder.id}>
+                                        {folder.parent_id ? "> " : ""}{folder.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <div className="folder-create-actions">
+                                <button type="button" onClick={() => setCreateOpen(false)} disabled={busy}>Cancel</button>
+                                <button type="submit" disabled={busy}>Create</button>
+                            </div>
+                        </form>
+                    )}
                 </div>
             )}
         </nav>

@@ -4,13 +4,26 @@ import "./TopNavBar.css";
 
 export default function TopNavBar({
     isSidebarOpen, onSidebarToggle, onSignOut, onRename, workspaceName, title, email, busy,
+    notification, onNotificationDismiss,
 }) {
     const { pathname } = useLocation();
     const pageTitles = { "/upload-materials": "New Note", "/search": "Search" };
     const pageTitle = title ?? pageTitles[pathname];
     const [menuOpen, setMenuOpen] = useState(false);
     const [renameOpen, setRenameOpen] = useState(false);
+    const [fadingNotificationId, setFadingNotificationId] = useState(null);
     const menuRef = useRef(null);
+    const notificationId = notification?.id;
+
+    useEffect(() => {
+        if (!notificationId) return undefined;
+        const fadeTimer = window.setTimeout(() => setFadingNotificationId(notificationId), 9700);
+        const dismissTimer = window.setTimeout(onNotificationDismiss, 10000);
+        return () => {
+            window.clearTimeout(fadeTimer);
+            window.clearTimeout(dismissTimer);
+        };
+    }, [notificationId, onNotificationDismiss]);
 
     useEffect(() => {
         if (!menuOpen && !renameOpen) return undefined;
@@ -64,6 +77,13 @@ export default function TopNavBar({
             </div>
 
             {pageTitle && <h2 className="class-title">{pageTitle}</h2>}
+
+            {notification && (
+                <p className={`topnav-notification topnav-notification-${notification.type}${fadingNotificationId === notification.id ? " is-fading" : ""}`}
+                    role={notification.type === "error" ? "alert" : "status"}>
+                    {notification.text}
+                </p>
+            )}
 
       <nav className="topnav-actions" aria-label="Main actions">
         <Link to="/search" className="search-btn" aria-label="Search">
