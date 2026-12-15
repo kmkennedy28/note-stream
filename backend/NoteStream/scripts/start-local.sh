@@ -3,39 +3,14 @@ set -Eeuo pipefail
 
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ "${1:-}" == "--help" ]]; then
-  cat <<'HELP'
-Usage: ./scripts/start-local.sh [--keyword-only | --hybrid]
-
-Starts the frontend and local FastAPI in keyword-only mode by default.
---hybrid enables hybrid search and indexing.
-
-Media worker (English CPU INT8) starts when credentials are available.
-For workers, export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI.
-Optional: set NOTESTREAM_WEB_PORT or NOTESTREAM_API_PORT (defaults: 5173 and 8000).
-Optional: export GTE_SMALL_TOKENIZER_FILE to use an existing tokenizer file.
-
-Hybrid mode requires the search migrations and Edge Functions on the hosted
-Supabase project. This script does not deploy or run backfill.
-HELP
-  exit 0
+if (( $# )); then
+  printf 'Usage: bash scripts/start-local.sh\n' >&2
+  exit 2
 fi
 
 if (( BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3) )); then
   printf 'Run this launcher with Bash 4.3 or newer.\n' >&2
   exit 1
-fi
-
-mode=keyword
-case "${1:-}" in
-  "") ;;
-  --keyword-only) mode=keyword ;;
-  --hybrid) mode=hybrid ;;
-  *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
-esac
-if (( $# > 1 )); then
-  printf 'Pass at most one option. See --help.\n' >&2
-  exit 2
 fi
 
 for executable in node npm uv curl; do
@@ -44,7 +19,15 @@ for executable in node npm uv curl; do
     exit 1
   }
 done
-project_url="$(node -p 'require(process.argv[1]).url' "$root/frontend/supabase.config.json")"
+project_url="$(node --env-file="$root/.env" -e '
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_PUBLISHABLE_KEY) {
+    console.error("Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in .env");
+    process.exit(1);
+  }
+  process.stdout.write(process.env.SUPABASE_URL);
+')"
+worker_key="$(node --env-file="$root/.env" -p 'process.env.SUPABASE_SERVICE_ROLE_KEY || ""')"
+unset SUPABASE_SERVICE_ROLE_KEY SUPABASE_ACCESS_TOKEN
 
 web_port="${NOTESTREAM_WEB_PORT:-5173}"
 api_port="${NOTESTREAM_API_PORT:-8000}"
@@ -69,43 +52,7 @@ then
   exit 1
 fi
 
-hybrid=false
-if [[ "$mode" == hybrid ]]; then
-  status="$(curl --silent --show-error --max-time 8 --output /dev/null --write-out '%{http_code}' \
-    --request OPTIONS "$project_url/functions/v1/hybrid-search")" || status=unreachable
-  if [[ "$status" != 204 ]]; then
-    printf 'Hosted hybrid search is unavailable (HTTP %s). Verify the Supabase search functions first.\n' "$status" >&2
-    exit 1
-  fi
-  hybrid=true
-fi
-
-project_ref="${project_url#https://}"
-if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
-  supabase_cli="$(command -v supabase || true)"
-  bundled_cli="$root/Note_Stream_Backend/node_modules/.bin/supabase"
-  if [[ -z "$supabase_cli" && -x "$bundled_cli" ]]; then
-    supabase_cli="$bundled_cli"
-  fi
-  if [[ -n "$supabase_cli" ]]; then
-    # Capture the key directly into this process. Keep it out of stdout and files.
-    SUPABASE_SERVICE_ROLE_KEY="$(
-      "$supabase_cli" projects api-keys --project-ref "${project_ref%%.*}" -o json 2>/dev/null |
-        node -e '
-          const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
-          const key = data.find(row => row.name === "service_role")?.api_key;
-          if (!key) process.exit(1);
-          process.stdout.write(key);
-        ' 2>/dev/null
-    )" || SUPABASE_SERVICE_ROLE_KEY=""
-  fi
-fi
-if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" && "$hybrid" == true ]]; then
-  printf 'Export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI before starting workers.\n' >&2
-  exit 1
-fi
-
-if [[ "$hybrid" == true ]]; then
+if [[ -n "$worker_key" ]]; then
   if [[ -z "${GTE_SMALL_TOKENIZER_FILE:-}" ]]; then
     cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/notestream"
     mkdir -p -- "$cache_dir"
@@ -146,12 +93,17 @@ trap 'exit 143' TERM
 
 export SUPABASE_URL="$project_url"
 
-if [[ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
-  export SUPABASE_SERVICE_ROLE_KEY
-  uv run "$root/scripts/audio_worker.py" &
+if [[ -n "$worker_key" ]]; then
+  SUPABASE_SERVICE_ROLE_KEY="$worker_key" uv run "$root/scripts/audio_worker.py" &
+  pids+=("$!")
+  (
+    cd -- "$root/Note_Stream_Backend"
+    export SUPABASE_SERVICE_ROLE_KEY="$worker_key"
+    exec uv run --frozen --with tokenizers==0.22.2 python search_worker.py
+  ) &
   pids+=("$!")
 else
-  printf 'Media worker disabled. Set SUPABASE_SERVICE_ROLE_KEY to process queued recordings.\n' >&2
+  printf 'Indexing and transcription paused. Set SUPABASE_SERVICE_ROLE_KEY in .env and restart.\n' >&2
 fi
 
 (
@@ -160,21 +112,11 @@ fi
 ) &
 pids+=("$!")
 
-if [[ "$hybrid" == true ]]; then
-  (
-    cd -- "$root/Note_Stream_Backend"
-    exec uv run --frozen --with tokenizers==0.22.2 python search_worker.py
-  ) &
-  pids+=("$!")
-fi
-
-
 (
   cd -- "$root/frontend"
   # Only public settings are needed in the frontend process.
   unset SUPABASE_SERVICE_ROLE_KEY
   export NOTESTREAM_API_PORT="$api_port"
-  export VITE_SUPABASE_URL="$project_url" VITE_HYBRID_SEARCH_ENABLED="$hybrid"
   exec node_modules/.bin/vite --host 127.0.0.1 --port "$web_port" --strictPort
 ) &
 pids+=("$!")
@@ -188,7 +130,7 @@ for (( attempt=0; attempt<80; attempt++ )); do
     fi
   done
   if curl -fsS --max-time 1 --output /dev/null "http://127.0.0.1:$web_port/" 2>/dev/null &&
-     curl -fsS --max-time 1 --output /dev/null "http://127.0.0.1:$api_port/" 2>/dev/null; then
+     curl -fsS --max-time 1 --output /dev/null "http://127.0.0.1:$api_port/api/health" 2>/dev/null; then
     ready=true
     break
   fi
@@ -198,7 +140,7 @@ if [[ "$ready" != true ]]; then
   printf 'The frontend or API did not become ready. See the output above.\n' >&2
   exit 1
 fi
-printf 'Frontend: http://127.0.0.1:%s\nFastAPI: http://127.0.0.1:%s\nSupabase: %s\n' "$web_port" "$api_port" "$project_url"
+printf 'Frontend: http://127.0.0.1:%s\nFastAPI: http://127.0.0.1:%s/docs\nSupabase: %s\n' "$web_port" "$api_port" "$project_url"
 if wait -n; then
   printf 'A NoteStream process stopped. Shutting down.\n' >&2
   exit 1

@@ -21,6 +21,6 @@ if [[ ! "$port" =~ ^[1-9][0-9]{0,4}$ ]] || (( port > 65535 )); then
     exit 2
 fi
 
-docker build --tag notestream:local "$root"
+docker build --secret "id=env,src=$root/.env" --no-cache-filter frontend --tag notestream:local "$root"
 printf 'Open http://127.0.0.1:%s once the server starts. Press Ctrl+C to stop.\n' "$port"
 exec docker run --rm --init --publish "127.0.0.1:$port:8000" notestream:local
