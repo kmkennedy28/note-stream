@@ -151,7 +151,7 @@ export default function UploadMaterials({
         <div className="upload-page">
             <div className="upload-layout">
                 <section className="upload-section" aria-labelledby="upload-title">
-                    <h1 id="upload-title">Upload files</h1>
+
 
                     <p className="upload-description">
                         Choose files and save them in a folder in {workspace?.name ?? "your workspace"}.

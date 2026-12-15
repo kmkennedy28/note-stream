@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { loadWorkspace, result, supabase } from "./supabase.js";
 import TopNavBar from "./components/TopNavBar";
@@ -14,9 +14,9 @@ function Workspace({ user }) {
   const [data, setData] = useState(undefined)
   const [loading, setLoading] = useState(true)
   const pending = useRef(false)
+  const noticeId = useRef(0)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [message, setMessage] = useState('')
+  const [notice, setNotice] = useState(null)
   const [folder, setFolder] = useState(null)
   const [search, setSearch] = useState(null)
   const [searching, setSearching] = useState(false)
@@ -26,21 +26,28 @@ function Workspace({ user }) {
   useEffect(() => {
     let active = true
     loadWorkspace(user.id).then(value => { if (active) setData(value) })
-      .catch(err => { if (active) setError(err.message) })
+      .catch(err => { if (active) setNotice({ id: ++noticeId.current, text: err.message, type: "error" }) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [user.id])
 
+  const dismissNotice = useCallback(() => setNotice(null), [])
+
+  function showNotice(text, type = "success") {
+    setNotice({ id: ++noticeId.current, text, type })
+  }
+
   async function run(action) {
-    if (pending.current) return
+    if (pending.current) return false
     pending.current = true
     setBusy(true)
-    setError('')
-    setMessage('')
+    setNotice(null)
     try {
       await action()
+      return true
     } catch (err) {
-      setError(err.message)
+      showNotice(err.message, "error")
+      return false
     } finally {
       pending.current = false
       setBusy(false)
@@ -69,23 +76,58 @@ function Workspace({ user }) {
     const form = event.currentTarget
     const name = new FormData(form).get('name').trim()
     if (!name) return
-    await run(async () => {
-      const created = await result(supabase.from('folders').insert({ owner_id: user.id, workspace_id: data.workspace.id, parent_id: folder, name }).select('id, name, parent_id').single())
+    const parentId = new FormData(form).get('parent_id') || null
+    return run(async () => {
+      const created = await result(supabase.from('folders').insert({ owner_id: user.id, workspace_id: data.workspace.id, parent_id: parentId, name }).select('id, name, parent_id').single())
       setData(previous => ({ ...previous, folders: [...previous.folders, created].sort((a, b) => a.name.localeCompare(b.name)) }))
       form.reset()
       selectFolder(created.id)
-      setMessage('Folder saved.')
+      showNotice('Folder saved.')
     })
   }
 
   async function renameWorkspace(event) {
     event.preventDefault()
     const name = new FormData(event.currentTarget).get('name').trim()
-    if (!name) return
-    await run(async () => {
+    if (!name) return false
+    return run(async () => {
       const workspace = await result(supabase.from('workspaces').update({ name }).eq('id', data.workspace.id).eq('owner_id', user.id).select('id, name').single())
       setData(previous => ({ ...previous, workspace }))
-      setMessage('Workspace saved.')
+      showNotice('Workspace saved.')
+    })
+  }
+
+  async function renameFolder(event, currentFolder) {
+    event.preventDefault()
+    const name = new FormData(event.currentTarget).get('name').trim()
+    if (!name) return false
+    return run(async () => {
+      const updated = await result(supabase.from('folders')
+        .update({ name })
+        .eq('id', currentFolder.id)
+        .eq('owner_id', user.id)
+        .select('id, name, parent_id, is_default')
+        .single())
+      setData(previous => ({
+        ...previous,
+        folders: previous.folders.map(item => item.id === updated.id ? updated : item)
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      }))
+      showNotice('Folder renamed.')
+    })
+  }
+
+  async function deleteFolder(currentFolder) {
+    return run(async () => {
+      await result(supabase.from('folders')
+        .delete()
+        .eq('id', currentFolder.id)
+        .eq('owner_id', user.id))
+      const workspaceData = await loadWorkspace(user.id)
+      setData(workspaceData)
+      setFolder(currentFolder.parent_id)
+      setSearch(null)
+      showNotice('Folder deleted.')
     })
   }
 
@@ -109,24 +151,42 @@ function Workspace({ user }) {
     const query = new FormData(event.currentTarget).get('query').trim()
     if (!query) { setSearch(null); return }
     await run(async () => {
+      let matches
+      let mode = 'keyword'
       if (import.meta.env.VITE_HYBRID_SEARCH_ENABLED === 'true') {
         setSearching(true)
         setSearch(null)
         try {
           const response = await result(supabase.functions.invoke('hybrid-search', {
-            body: { query, folderId: folder, requestId: crypto.randomUUID() },
+            body: { query, folderId: null, requestId: crypto.randomUUID() },
           }))
-          setSearch({ query, matches: response.results, mode: response.mode })
+          matches = response.results
+          mode = response.mode
         } finally {
           setSearching(false)
         }
-        return
+      } else {
+        await result(supabase.from('search_history').insert({ owner_id: user.id, query, mode: 'keyword', folder_id: null }))
+        matches = await result(supabase.rpc('search_materials_keyword', { p_query: query, p_folder_id: null, p_limit: 20 }))
       }
-      await result(supabase.from('search_history').insert({ owner_id: user.id, query, mode: 'keyword', folder_id: folder }))
-      const matches = await result(supabase.rpc('search_materials_keyword', { p_query: query, p_folder_id: folder, p_limit: 20 }))
-      setSearch({ query, matches })
+      const literalMatches = await result(supabase.rpc('search_materials_literal', { p_query: query, p_limit: 20 }))
+      const nameMatches = await result(supabase.rpc('search_material_names_keyword', { p_query: query, p_limit: 20 }))
+      const materialIds = new Set()
+      const combinedMatches = [...literalMatches, ...matches, ...nameMatches]
+        .filter(match => {
+          if (materialIds.has(match.material_id)) return false
+          materialIds.add(match.material_id)
+          return true
+        })
+      setSearch({
+        query,
+        matches: combinedMatches.slice(0, 20),
+        mode,
+      })
     })
   }
+
+  const selectedFolder = data?.folders.find(item => item.id === folder)
 
   return (
     <div className="app-layout">
@@ -134,6 +194,13 @@ function Workspace({ user }) {
         isSidebarOpen={sidebar}
         onSidebarToggle={() => setSidebar(open => !open)}
         onSignOut={() => run(() => result(supabase.auth.signOut()))}
+        onRename={renameWorkspace}
+        workspaceName={data?.workspace?.name}
+        title={pathname === '/home'
+          ? selectedFolder?.name ?? data?.workspace?.name
+          : undefined}
+        notification={notice}
+        onNotificationDismiss={dismissNotice}
         busy={busy}
         email={user.email}
       />
@@ -141,8 +208,6 @@ function Workspace({ user }) {
         <SideBar isOpen={sidebar} workspace={data?.workspace} folders={data?.folders}
           selectedFolder={folder} onSelect={selectFolder} onCreate={createFolder} busy={busy} />
         <main className="app-main">
-          {error && <p role="alert">{error}</p>}
-          {message && <p role="status">{message}</p>}
           {loading && <p role="status">Loading workspace...</p>}
           {!loading && !data && pathname !== '/upload-materials' &&
             <button disabled={busy} onClick={() => run(refreshWorkspace)}>Retry loading workspace</button>}
@@ -151,11 +216,11 @@ function Workspace({ user }) {
             <Route path="/home" element={
               <>
                 {data && <Home
-                  workspace={data.workspace}
-                  folder={data.folders.find(item => item.id === folder)}
                   materials={data.materials.filter(material => !folder || material.folder_id === folder)}
-                  onRename={renameWorkspace}
                   onToggleImportance={toggleImportance}
+                  selectedFolder={selectedFolder}
+                  onRenameFolder={renameFolder}
+                  onDeleteFolder={deleteFolder}
                   onRefresh={() => run(refreshWorkspace)}
                   busy={busy}
                 />}
