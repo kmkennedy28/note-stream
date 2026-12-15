@@ -130,7 +130,7 @@ insert into public.document_chunks(owner_id,material_id,ordinal,content,start_se
 values (pg_temp.fixture('alice'), pg_temp.fixture('audio'), 0, 'Physics lecture on momentum.', 10, 20);
 insert into public.document_chunks(owner_id,material_id,ordinal,content)
 values (pg_temp.fixture('alice'), pg_temp.fixture('alice_material'), 1, 'The audience can review this example.');
-select set_config('ns_test.alice_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('alice_material')), true);
+select set_config('ns_test.alice_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('alice_material') and ordinal = 0), true);
 select set_config('ns_test.bob_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('bob_material')), true);
 select set_config('ns_test.audio_chunk', (select id::text from public.document_chunks where material_id = pg_temp.fixture('audio')), true);
 select pg_temp.expect_error('insert into public.document_chunks(owner_id,material_id,ordinal,content) values (pg_temp.fixture(''bob''),pg_temp.fixture(''alice_material''),2,''forged'')', '23503', 'chunk ownership enforced');
@@ -206,7 +206,7 @@ select pg_temp.expect_error(
   'insert into public.material_conversions(material_id, owner_id, action) values (pg_temp.fixture(''alice_upload''), pg_temp.fixture(''alice''), ''translate'')',
   '23514', 'the database rejects non-transcription jobs');
 set local role authenticated;
-savepoint assemblyai_transcription;
+savepoint local_transcription;
 select pg_temp.expect_error(
   'select public.reserve_material_upload(pg_temp.fixture(''child''), ''big.mp3'', ''audio'', ''audio/mpeg'', 25000001)',
   '22023', 'media reservations reject files above 25 MB');
@@ -222,68 +222,60 @@ select pg_temp.assert_true(
 select pg_temp.expect_error(
   'select public.reserve_material_upload(pg_temp.fixture(''child''), ''photo.jpg'', ''text'', ''image/jpeg'', 100)',
   '22023', 'upload reservations reject mismatched file kinds');
-select set_config('ns_test.assemblyai_media', material_id::text, true),
-       set_config('ns_test.assemblyai_path', storage_path, true)
+select set_config('ns_test.local_media', material_id::text, true),
+       set_config('ns_test.local_path', storage_path, true)
 from public.reserve_material_upload(pg_temp.fixture('child'), 'sample.mp3', 'audio', 'audio/mpeg', 100);
 reset role;
 insert into storage.objects(bucket_id, name, metadata)
-values ('note-stream-materials', current_setting('ns_test.assemblyai_path'), '{"size": 120}');
+values ('note-stream-materials', current_setting('ns_test.local_path'), '{"size": 120}');
 set local role authenticated;
-select public.complete_material_upload(pg_temp.fixture('assemblyai_media'));
-select public.complete_material_upload(pg_temp.fixture('assemblyai_media'));
+select public.complete_material_upload(pg_temp.fixture('local_media'));
+select public.complete_material_upload(pg_temp.fixture('local_media'));
 select pg_temp.assert_true(
-  (select count(*) = 1 from public.material_conversions where material_id = pg_temp.fixture('assemblyai_media')
+  (select count(*) = 1 from public.material_conversions where material_id = pg_temp.fixture('local_media')
    and action = 'transcribe' and status = 'queued'), 'upload completion automatically queues one transcription');
 select pg_temp.expect_error(
-  'select * from public.claim_assemblyai_transcription(pg_temp.fixture(''assemblyai_media''), auth.uid(), true)',
+  'select * from public.claim_local_transcription(pg_temp.fixture(''local_media''), auth.uid(), true)',
   '42501', 'browser users cannot claim transcription jobs');
 reset role;
 select pg_temp.assert_true(
-  (select count(*) = 0 from public.claim_assemblyai_transcription(pg_temp.fixture('assemblyai_media'), pg_temp.fixture('bob'), true)),
+  (select count(*) = 0 from public.claim_local_transcription(pg_temp.fixture('local_media'), pg_temp.fixture('bob'), true)),
   'claim rejects an incorrect owner');
-select set_config('ns_test.assemblyai_job', job_id::text, true), set_config('ns_test.assemblyai_lease', claim_token::text, true),
+select set_config('ns_test.local_job', job_id::text, true), set_config('ns_test.local_lease', claim_token::text, true),
        pg_temp.assert_true(byte_size = 120, 'claim checks actual stored size')
-from public.claim_assemblyai_transcription(pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), false);
+from public.claim_local_transcription(pg_temp.fixture('local_media'), pg_temp.fixture('alice'), false);
 select pg_temp.assert_true(
-  (select count(*) = 0 from public.claim_assemblyai_transcription(pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), true)),
+  (select count(*) = 0 from public.claim_local_transcription(pg_temp.fixture('local_media'), pg_temp.fixture('alice'), true)),
   'only one active claim is allowed');
-update public.material_conversions set lease_expires = now() - interval '1 second' where id = pg_temp.fixture('assemblyai_job');
+update public.material_conversions set lease_expires = now() - interval '1 second' where id = pg_temp.fixture('local_job');
 select pg_temp.assert_true(
-  (select claim_token <> pg_temp.fixture('assemblyai_lease')
-   from public.claim_assemblyai_transcription(pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), true)),
+  (select claim_token <> pg_temp.fixture('local_lease')
+   from public.claim_local_transcription(pg_temp.fixture('local_media'), pg_temp.fixture('alice'), true)),
   'an expired claim can be recovered');
-select pg_temp.assert_true(not public.complete_assemblyai_transcription(pg_temp.fixture('assemblyai_job'),
-  pg_temp.fixture('assemblyai_lease'), 'stale-job', 'stale', array['stale'], 'en', null, 1),
+select pg_temp.assert_true(not public.complete_searchable_transcription(pg_temp.fixture('local_job'),
+  pg_temp.fixture('local_lease'), 'stale', array['stale'], 'en', null, 1),
   'an expired invocation cannot overwrite a newer claim');
-select pg_temp.assert_true(public.register_assemblyai_transcription(id, lease, 'provider-job-1'),
-  'submission stores the provider job ID') from public.material_conversions where id = pg_temp.fixture('assemblyai_job');
-select pg_temp.assert_true(
-  (select provider_id = 'provider-job-1' from public.claim_assemblyai_transcription(
-    pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), true)),
-  'recovery checks the existing provider job instead of resubmitting');
-select pg_temp.assert_true(not public.complete_assemblyai_transcription(id, lease, 'wrong-job', 'stale',
-  array['stale'], 'en', null, 1), 'callback rejects a different provider job')
-from public.material_conversions where id = pg_temp.fixture('assemblyai_job');
-select pg_temp.assert_true(public.complete_assemblyai_transcription(id, lease, 'provider-job-1', null,
-  null, null, 'Media decoder failed', null), 'callback can record provider failure')
-from public.material_conversions where id = pg_temp.fixture('assemblyai_job');
-select pg_temp.assert_true(
-  (select provider_id is null from public.claim_assemblyai_transcription(
-    pg_temp.fixture('assemblyai_media'), pg_temp.fixture('alice'), true)),
-  'failed media can be retried without another upload');
-select set_config('ns_test.assemblyai_retry', lease::text, true)
-from public.material_conversions where id = pg_temp.fixture('assemblyai_job');
-select pg_temp.assert_true(public.complete_assemblyai_transcription(pg_temp.fixture('assemblyai_job'),
-  pg_temp.fixture('assemblyai_retry'), 'provider-job-2', 'Course demonstration',
-  array['Course demonstration'], 'en', null, 4), 'callback can store a result before registration');
-select pg_temp.assert_true(not public.complete_assemblyai_transcription(pg_temp.fixture('assemblyai_job'),
-  pg_temp.fixture('assemblyai_retry'), 'provider-job-2', 'Duplicate',
-  array['Duplicate'], 'en', null, 4), 'repeat callback cannot overwrite a completed transcript');
+select pg_temp.assert_true(public.complete_searchable_transcription(id, lease, null,
+  null, null, 'Media decoder failed', null), 'worker can record failure')
+from public.material_conversions where id = pg_temp.fixture('local_job');
+set local role authenticated;
+select public.request_transcription(pg_temp.fixture('local_media'));
+reset role;
+select pg_temp.assert_true((select count(*)=1 from public.claim_local_transcription(
+  pg_temp.fixture('local_media'),pg_temp.fixture('alice'),false)), 'retry queues recording');
+select set_config('ns_test.local_retry', lease::text, true)
+from public.material_conversions where id = pg_temp.fixture('local_job');
+select pg_temp.assert_true(public.complete_searchable_transcription(pg_temp.fixture('local_job'),
+  pg_temp.fixture('local_retry'), 'Course demonstration',
+  array['Course demonstration'], 'en', null, 4), 'worker saves transcript');
+select pg_temp.assert_true(not public.complete_searchable_transcription(pg_temp.fixture('local_job'),
+  pg_temp.fixture('local_retry'), 'Duplicate',
+  array['Duplicate'], 'en', null, 4), 'duplicate completion cannot overwrite a completed transcript');
 set local role authenticated;
 select pg_temp.assert_true(
   exists(select 1 from public.search_materials_keyword('demonstration', null, 20)
-    where material_id = pg_temp.fixture('assemblyai_media')), 'AssemblyAI transcripts are searchable by their owner');
-rollback to savepoint assemblyai_transcription;
+    where material_id = pg_temp.fixture('local_media')), 'Local transcripts are searchable by their owner');
+rollback to savepoint local_transcription;
 select pg_temp.expect_error('select public.complete_material_upload(pg_temp.fixture(''bob_material''))', '23514', 'upload completion cannot target another owner record');
 select pg_temp.assert_true((select material_id = pg_temp.fixture('audio') from public.search_materials_semantic('[1,0,0]','test-model',null,1)), 'important topics take priority in semantic search');
 select pg_temp.assert_true((select material_id = pg_temp.fixture('audio') from public.search_materials_keyword('physics',null,1)), 'important topics take priority in keyword search');

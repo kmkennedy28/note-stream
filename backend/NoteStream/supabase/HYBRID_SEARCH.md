@@ -10,12 +10,10 @@ supabase db push --dry-run
 supabase db push
 supabase functions deploy hybrid-search --project-ref "$STAGING_PROJECT_REF"
 supabase functions deploy search-embed --project-ref "$STAGING_PROJECT_REF"
-supabase functions deploy transcribe-media --project-ref "$STAGING_PROJECT_REF"
-supabase functions deploy transcription-callback --project-ref "$STAGING_PROJECT_REF"
 psql "$STAGING_DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/hybrid_search.sql
 ```
 
-The transcription functions keep their existing credentials. The search functions use the Supabase runtime credentials. Apply migrations before updating transcription callbacks. Use a privileged **staging** connection for the rollback-only SQL test.
+The search functions use the Supabase runtime credentials. Run scripts/audio_worker.py for local audio and video transcription. Use a privileged **staging** connection for the rollback-only SQL test.
 
 ## Python worker and backfill
 

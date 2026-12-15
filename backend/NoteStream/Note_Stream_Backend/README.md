@@ -38,9 +38,8 @@ and other text formats display as source. Office files open as read-only PDF
 previews. When the browser cannot decode a supported media file, FastAPI can
 convert it to MP3, H.264/AAC MP4, or PNG. The viewer can download the original.
 
-Apply the material previews migration before uploading the expanded formats,
-and deploy the updated `transcribe-media` Edge Function for the expanded media
-transcription allowlist. Set `SUPABASE_URL` for FastAPI. In production, route
+Apply the material previews migration before uploading the expanded formats.
+Set `SUPABASE_URL` for FastAPI. In production, route
 `/api/material-preview` on the frontend origin to FastAPI. The local launcher
 configures the Vite proxy automatically.
 

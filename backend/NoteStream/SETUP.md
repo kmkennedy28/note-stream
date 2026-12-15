@@ -80,3 +80,42 @@ Paste the key from the same Supabase project when prompted; input stays hidden.
 The command reports a cursor. For accounts with more than 50 files, repeat
 using `--after "$CURSOR"` with the cursor returned by the prior batch. Never
 put the service-role key in frontend settings, source files, or chat.
+
+## Run NoteStream with Docker
+
+With Docker running, run `./scripts/start-docker.sh` from `backend/NoteStream`.
+Open <http://127.0.0.1:5173> once the server starts. Press Ctrl+C to stop.
+Set `NOTESTREAM_WEB_PORT=8080` before running the script to use a different port.
+
+The container serves React and FastAPI on the same port and uses the team's
+hosted Supabase project in keyword-search mode. FastAPI's health endpoint is
+available at `/api/health`. Preview conversion depends on Docker allowing
+Bubblewrap to create its nested sandbox.
+
+## Local audio and video transcription
+
+Run `./scripts/start-local.sh` on a trusted backend machine with
+`SUPABASE_SERVICE_ROLE_KEY` exported or the Supabase CLI signed in.
+The worker processes all queued audio and video in the configured project, across accounts.
+Without credentials, keyword search still starts and recordings stay queued.
+After applying earlier migrations, apply
+`supabase/migrations/20261221000000_local_transcription.sql` before starting
+the worker. This requeues in-progress transcription jobs and retires the old
+provider RPCs. Disable the deployed `transcribe-media` and
+`transcription-callback` functions when switching over.
+
+The first launch uses uv to install an isolated Python 3.13 environment and
+downloads the English faster-whisper base.en model. CPU inference uses INT8,
+four threads and one recording at a time. No speech API key is needed.
+Supabase still stores private recordings and searchable transcripts.
+
+For Docker, run the worker separately on the host from backend/NoteStream
+with the service role key exported and the same project URL.
+
+```sh
+export SUPABASE_URL="$(node -p "require('./frontend/supabase.config.json').url")"
+uv run scripts/audio_worker.py
+```
+
+Upload a spoken English WAV, MP3 or MP4 up to 25 MB and open Original transcript
+on Home. Failed jobs can be retried there. The worker reclaims expired jobs.

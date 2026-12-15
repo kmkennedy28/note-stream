@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.119.0";
-import { UUID } from "../_shared/assemblyai.ts";
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 import { embed } from "../_shared/search_embedding.ts";
 
 const headers = {

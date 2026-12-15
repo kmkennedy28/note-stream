@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!frontend/index.html
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/vite.config.js
+!frontend/supabase.config.json
+!frontend/public/**
+!frontend/src/**
+!Note_Stream_Backend/pyproject.toml
+!Note_Stream_Backend/uv.lock
+!Note_Stream_Backend/main.py
+!Note_Stream_Backend/material_previews.py
+!scripts/docker-app.py

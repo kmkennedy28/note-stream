@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { result, supabase } from "../supabase.js";
 import "./UploadMaterials.css";
-import { isMediaKind, MEDIA_MAX_BYTES, transcribeMedia } from "../transcription.js";
+import { isMediaKind, MEDIA_MAX_BYTES } from "../transcription.js";
 
 import { acceptedFiles, materialFormat } from "../materialFormats.js";
 
@@ -117,10 +117,6 @@ export default function UploadMaterials({
                     p_material_id: reservation.material_id,
                 }));
                 completed.push(file);
-                if (isMediaKind(kind)) {
-                    // The material card can recover a queued job if this request is interrupted.
-                    void transcribeMedia(reservation.material_id).catch(() => {});
-                }
             } catch (error) {
                 failures.push(`${file.name}: uploaded to storage, but could not finalize its workspace record: ${error.message}`);
             }
@@ -196,7 +192,7 @@ export default function UploadMaterials({
                         <span className="upload-browse-label">Browse files</span>
                         <span id="upload-hint" className="upload-hint">
                             PDFs, Office documents, spreadsheets, slides, text, and images up to 50 MiB.
-                            Audio and video up to 25 MB are sent to AssemblyAI for transcription.
+                            Recordings up to 25 MB are stored in Supabase. The local English Whisper worker transcribes audio and video.
                         </span>
                     </button>
 

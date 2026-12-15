@@ -35,22 +35,41 @@ required. The frontend is configured using
 Use the same Supabase project for the frontend, migrations, Edge Functions, and
 indexing worker.
 
-For Windows, run the app from WSL2/Ubuntu. Install Node.js 24, Python 3.13,
-`uv`, Bash 4.3+, `curl`, `util-linux`, and LibreOffice Writer and Impress.
-Clone the repository somewhere accessible from WSL, then change to the
-`backend/NoteStream` directory inside your clone:
+### Recommended local startup
+
+Use [start-local.sh](backend/NoteStream/scripts/start-local.sh) to start the
+frontend and FastAPI with keyword search. On Windows, use Ubuntu in WSL2.
+Install Node.js 24 with npm, Python 3.13, `uv`, Bash 4.3+, and `curl`.
+See the [setup guide](backend/NoteStream/SETUP.md) for installation commands.
+
+From the repository root, run
 
 ```bash
-cd /path/to/your/clone/backend/NoteStream
+cd backend/NoteStream
+bash scripts/start-local.sh
+```
+
+Open <http://127.0.0.1:5173>. Keep the terminal open while using the app.
+Press Ctrl+C to stop both processes. The default mode searches existing
+indexed text and leaves the indexing worker off.
+
+### Optional hybrid search and automatic indexing
+
+To index new uploads locally, install `util-linux` and LibreOffice Writer and
+Impress for Office file extraction. Apply the Supabase migrations and deploy
+the `hybrid-search` and `search-embed` Edge Functions. Sign in to the Supabase
+CLI or set `SUPABASE_SERVICE_ROLE_KEY` in your shell.
+
+Stop any running launcher, then run this from `backend/NoteStream`
+
+```bash
 bash scripts/start-local.sh --hybrid
 ```
 
-Open <http://127.0.0.1:5173>. Keep the terminal open while using the app; the
-hybrid launcher starts the frontend, FastAPI, and search-indexing worker. It
-downloads the pinned search tokenizer and installs project dependencies as
-needed. The hybrid mode requires the Supabase migrations and `hybrid-search`
-and `search-embed` Edge Functions to be deployed, plus either an authenticated
-Supabase CLI or `SUPABASE_SERVICE_ROLE_KEY` in the WSL environment.
+The launcher downloads the pinned search tokenizer and starts the indexing
+worker alongside the frontend and FastAPI.
+
+### Optional backfill for existing files
 
 To queue existing ready files for indexing, keep the hybrid launcher running
 and use a second WSL terminal. From the same `backend/NoteStream` directory:

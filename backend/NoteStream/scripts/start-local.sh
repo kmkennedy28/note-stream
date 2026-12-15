@@ -10,7 +10,8 @@ Usage: ./scripts/start-local.sh [--keyword-only | --hybrid]
 Starts the frontend and local FastAPI in keyword-only mode by default.
 --hybrid enables hybrid search and indexing.
 
-Search worker: export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI.
+Media worker (English CPU INT8) starts when credentials are available.
+For workers, export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI.
 Optional: set NOTESTREAM_WEB_PORT or NOTESTREAM_API_PORT (defaults: 5173 and 8000).
 Optional: export GTE_SMALL_TOKENIZER_FILE to use an existing tokenizer file.
 
@@ -79,32 +80,29 @@ if [[ "$mode" == hybrid ]]; then
   hybrid=true
 fi
 
-if [[ "$hybrid" == true ]]; then
-  project_ref="${project_url#https://}"
-  if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
-    supabase_cli="$(command -v supabase || true)"
-    bundled_cli="$root/Note_Stream_Backend/node_modules/.bin/supabase"
-    if [[ -z "$supabase_cli" && -x "$bundled_cli" ]]; then
-      supabase_cli="$bundled_cli"
-    fi
-    if [[ -n "$supabase_cli" ]]; then
-      # Capture the key directly into this process. Keep it out of stdout and files.
-      SUPABASE_SERVICE_ROLE_KEY="$(
-        "$supabase_cli" projects api-keys --project-ref "${project_ref%%.*}" -o json 2>/dev/null |
-          node -e '
-            const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
-            const key = data.find(row => row.name === "service_role")?.api_key;
-            if (!key) process.exit(1);
-            process.stdout.write(key);
-          ' 2>/dev/null
-      )" || SUPABASE_SERVICE_ROLE_KEY=""
-    fi
+project_ref="${project_url#https://}"
+if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+  supabase_cli="$(command -v supabase || true)"
+  bundled_cli="$root/Note_Stream_Backend/node_modules/.bin/supabase"
+  if [[ -z "$supabase_cli" && -x "$bundled_cli" ]]; then
+    supabase_cli="$bundled_cli"
   fi
-  if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
-    printf 'Export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI before starting workers.\n' >&2
-    exit 1
+  if [[ -n "$supabase_cli" ]]; then
+    # Capture the key directly into this process. Keep it out of stdout and files.
+    SUPABASE_SERVICE_ROLE_KEY="$(
+      "$supabase_cli" projects api-keys --project-ref "${project_ref%%.*}" -o json 2>/dev/null |
+        node -e '
+          const data = JSON.parse(require("fs").readFileSync(0, "utf8"));
+          const key = data.find(row => row.name === "service_role")?.api_key;
+          if (!key) process.exit(1);
+          process.stdout.write(key);
+        ' 2>/dev/null
+    )" || SUPABASE_SERVICE_ROLE_KEY=""
   fi
-  export SUPABASE_SERVICE_ROLE_KEY
+fi
+if [[ -z "${SUPABASE_SERVICE_ROLE_KEY:-}" && "$hybrid" == true ]]; then
+  printf 'Export SUPABASE_SERVICE_ROLE_KEY or sign in to the Supabase CLI before starting workers.\n' >&2
+  exit 1
 fi
 
 if [[ "$hybrid" == true ]]; then
@@ -147,6 +145,14 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 export SUPABASE_URL="$project_url"
+
+if [[ -n "${SUPABASE_SERVICE_ROLE_KEY:-}" ]]; then
+  export SUPABASE_SERVICE_ROLE_KEY
+  uv run "$root/scripts/audio_worker.py" &
+  pids+=("$!")
+else
+  printf 'Media worker disabled. Set SUPABASE_SERVICE_ROLE_KEY to process queued recordings.\n' >&2
+fi
 
 (
   cd -- "$root/Note_Stream_Backend"
