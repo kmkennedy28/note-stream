@@ -1,4 +1,3 @@
-// src/pages/Login.jsx
 import {useState} from "react";
 import {Alert, Box, Paper, TextField, Button, Typography, Stack} from "@mui/material";
 
@@ -17,7 +16,7 @@ export default function Login({ onSubmit, busy, error, message, configured }) {
                     Note Stream
                 </Typography>
 
-                {!configured && <Alert severity="warning">Check the Supabase project settings in supabase.config.json.</Alert>}
+                {!configured && <Alert severity="warning">Check the Supabase project settings in backend/NoteStream/.env.</Alert>}
                 {error && <Alert severity="error">{error}</Alert>}
                 {message && <Alert severity="info" role="status">{message}</Alert>}
                 <TextField label="Email" name="email" type="email" autoComplete="email" required fullWidth />

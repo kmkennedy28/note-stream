@@ -6,11 +6,14 @@ A project created with FastAPI CLI.
 
 ### Start the development server
 
+Follow [local setup](../SETUP.md) to start the app and workers together.
+For the API alone, set `SUPABASE_URL` and run the following from this directory.
+
 ```bash
-uv run fastapi dev
+uv run --frozen fastapi dev main.py
 ```
 
-Visit http://localhost:8000
+Visit http://localhost:8000/docs or check http://localhost:8000/api/health.
 
 ### Deploy to FastAPI Cloud
 

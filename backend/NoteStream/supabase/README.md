@@ -182,12 +182,12 @@ The empty `seed.sql` intentionally creates no users or private data.
 
 ## Hosted rollout
 
-For the connection file already saved at `Note_Stream_Backend/.env`, the
+For the connection file already saved at `.env`, the
 dependency-free deployment runner can perform the initial rollout in one command
 from `backend/NoteStream`:
 
 ```powershell
-node --env-file=./Note_Stream_Backend/.env scripts/deploy-database.cjs
+node --env-file=./.env scripts/deploy-database.cjs
 ```
 
 It uses the Supabase Management API with `SUPABASE_ACCESS_TOKEN`. It checks the

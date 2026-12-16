@@ -1,10 +1,10 @@
-// Run with: node --env-file=../Note_Stream_Backend/.env scripts/configure-email-signup.cjs
-const { url, publishableKey: key } = require('../supabase.config.json');
+// Run with: node --env-file=../.env scripts/configure-email-signup.cjs
+const { SUPABASE_URL: url, SUPABASE_PUBLISHABLE_KEY: key } = process.env;
 
 async function main() {
   const project = new URL(url).hostname.split('.')[0];
   const token = process.env.SUPABASE_ACCESS_TOKEN;
-  if (!key || !/^[a-z]{20}$/.test(project)) throw new Error('Missing publishable key or hosted project URL in supabase.config.json.');
+  if (!key || !/^[a-z]{20}$/.test(project)) throw new Error('Missing publishable key or hosted project URL in .env.');
   async function checkPublicSettings() {
     const response = await fetch(`${url.replace(/\/$/, '')}/auth/v1/settings`, {
       headers: { apikey: key }, signal: AbortSignal.timeout(30000),

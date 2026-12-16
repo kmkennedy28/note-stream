@@ -1,9 +1,10 @@
 # Note Stream frontend
 
-Run `npm.cmd install` and `npm.cmd run dev` from this directory.
-Copy `.env.example` to `.env.local` and set the project's Supabase URL and
-publishable key. Never place a service-role key in a Vite environment variable.
-Restart Vite after changing environment values.
+Use [local setup](../SETUP.md) to start the frontend and preview API together.
+For the frontend alone, run `npm ci` and `npm run dev` here.
+
+Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `../.env`
+and restart Vite. Keep service-role keys out of the browser.
 
 The frontend uses Supabase Auth and the schema in
 `../supabase/migrations/20261027000000_note_stream.sql` and later migrations. Apply those schemas using
@@ -14,7 +15,7 @@ limits during signup, turn off **Confirm email** in the Supabase dashboard under
 **Authentication → Sign In / Providers → Email**. This is a hosted Auth setting;
 changing frontend code cannot disable the provider's email limits.
 Alternatively, with a valid `SUPABASE_ACCESS_TOKEN` in the backend environment,
-run `node --env-file=../Note_Stream_Backend/.env scripts/configure-email-signup.cjs`
+run `node --env-file=../.env scripts/configure-email-signup.cjs`
 from this directory. It changes only email confirmation and verifies the setting.
 
 Create an account with an email and password. Authentication runs only on form

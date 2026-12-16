@@ -41,13 +41,11 @@ Jobs have a five-minute queue visibility timeout. The worker bounds its processi
 
 Upload the texts from `evaluation/materials.json` as TXT materials in an isolated staging folder. Rename them to the JSON keys, wait for indexing, then set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SEARCH_EVAL_USER_TOKEN`, and `SEARCH_EVAL_FOLDER`. Run `node supabase/evaluation/measure.mjs` from the application root. This smoke corpus compares keyword-only and hybrid. From a trusted staging runner, supply the staging service-role key as `SUPABASE_SERVICE_ROLE_KEY` to also measure semantic-only. That key is used to generate the benchmark query embeddings. All result retrieval uses the evaluation user token. HTTP RPC timing includes transport, so use PostgreSQL `EXPLAIN (ANALYZE, BUFFERS)` or staging database instrumentation for database-only timings. The initial cosine floor of 0.80 is provisional. Use a larger, held-out corpus to calibrate the floor and characterize runtime performance before rollout.
 
-Build the staging frontend with `VITE_HYBRID_SEARCH_ENABLED=true npm --prefix frontend run build` and deploy it through the frontend host. To roll back, rebuild with the flag set to `false` and redeploy. Leaving the worker running keeps the keyword index current. No production migration, backfill, or release is part of these staging commands.
+Build the staging frontend with `npm --prefix frontend run build` and deploy it through the frontend host. Leaving the worker running keeps the keyword index current. No production migration, backfill, or release is part of these staging commands.
 
 ## Local laptop launcher
 
-From the application root, run `bash scripts/start-local.sh --hybrid` to start Vite,
-FastAPI, and the search worker. The launcher reads the team's hosted project
-settings from `frontend/supabase.config.json`. Sign in to the Supabase CLI with
-access to that project so the worker can authenticate. Run the launcher without
-`--hybrid` for keyword-only search. Set `NOTESTREAM_WEB_PORT` or
+From the application root, run `bash scripts/start-local.sh` to start Vite,
+FastAPI, and, when credentials are available, both workers. The launcher reads the team's hosted project
+settings from `.env`. Set `SUPABASE_SERVICE_ROLE_KEY` there for workers. Set `NOTESTREAM_WEB_PORT` or
 `NOTESTREAM_API_PORT` to use different local ports. Press Ctrl+C to stop.

@@ -64,19 +64,18 @@ function Workspace({ user }) {
   }
 
   async function finishUpload(destinationId, shouldNavigate) {
-    const workspaceData = await loadWorkspace(user.id)
-    setData(workspaceData)
-    setFolder(destinationId)
-    setSearch(null)
+    setData(await loadWorkspace(user.id))
+    selectFolder(destinationId)
     if (shouldNavigate) navigate('/home')
   }
 
   async function createFolder(event) {
     event.preventDefault()
     const form = event.currentTarget
-    const name = new FormData(form).get('name').trim()
+    const fields = new FormData(form)
+    const name = fields.get('name').trim()
     if (!name) return
-    const parentId = new FormData(form).get('parent_id') || null
+    const parentId = fields.get('parent_id') || null
     return run(async () => {
       const created = await result(supabase.from('folders').insert({ owner_id: user.id, workspace_id: data.workspace.id, parent_id: parentId, name }).select('id, name, parent_id').single())
       setData(previous => ({ ...previous, folders: [...previous.folders, created].sort((a, b) => a.name.localeCompare(b.name)) }))
@@ -123,10 +122,8 @@ function Workspace({ user }) {
         .delete()
         .eq('id', currentFolder.id)
         .eq('owner_id', user.id))
-      const workspaceData = await loadWorkspace(user.id)
-      setData(workspaceData)
-      setFolder(currentFolder.parent_id)
-      setSearch(null)
+      setData(await loadWorkspace(user.id))
+      selectFolder(currentFolder.parent_id)
       showNotice('Folder deleted.')
     })
   }
@@ -151,38 +148,29 @@ function Workspace({ user }) {
     const query = new FormData(event.currentTarget).get('query').trim()
     if (!query) { setSearch(null); return }
     await run(async () => {
-      let matches
-      let mode = 'keyword'
-      if (import.meta.env.VITE_HYBRID_SEARCH_ENABLED === 'true') {
-        setSearching(true)
-        setSearch(null)
-        try {
-          const response = await result(supabase.functions.invoke('hybrid-search', {
-            body: { query, folderId: null, requestId: crypto.randomUUID() },
-          }))
-          matches = response.results
-          mode = response.mode
-        } finally {
-          setSearching(false)
-        }
-      } else {
-        await result(supabase.from('search_history').insert({ owner_id: user.id, query, mode: 'keyword', folder_id: null }))
-        matches = await result(supabase.rpc('search_materials_keyword', { p_query: query, p_folder_id: null, p_limit: 20 }))
-      }
-      const literalMatches = await result(supabase.rpc('search_materials_literal', { p_query: query, p_limit: 20 }))
-      const nameMatches = await result(supabase.rpc('search_material_names_keyword', { p_query: query, p_limit: 20 }))
-      const materialIds = new Set()
-      const combinedMatches = [...literalMatches, ...matches, ...nameMatches]
-        .filter(match => {
-          if (materialIds.has(match.material_id)) return false
-          materialIds.add(match.material_id)
-          return true
+      setSearching(true)
+      setSearch(null)
+      try {
+        const { results: matches, mode } = await result(supabase.functions.invoke('hybrid-search', {
+          body: { query, folderId: null, requestId: crypto.randomUUID() },
+        }))
+        const literalMatches = await result(supabase.rpc('search_materials_literal', { p_query: query, p_limit: 20 }))
+        const nameMatches = await result(supabase.rpc('search_material_names_keyword', { p_query: query, p_limit: 20 }))
+        const materialIds = new Set()
+        const combinedMatches = [...literalMatches, ...matches, ...nameMatches]
+          .filter(match => {
+            if (materialIds.has(match.material_id)) return false
+            materialIds.add(match.material_id)
+            return true
+          })
+        setSearch({
+          query,
+          matches: combinedMatches.slice(0, 20),
+          mode,
         })
-      setSearch({
-        query,
-        matches: combinedMatches.slice(0, 20),
-        mode,
-      })
+      } finally {
+        setSearching(false)
+      }
     })
   }
 
@@ -214,17 +202,15 @@ function Workspace({ user }) {
           <Routes>
             <Route path="/" element={<Navigate to="/home" replace />} />
             <Route path="/home" element={
-              <>
-                {data && <Home
-                  materials={data.materials.filter(material => !folder || material.folder_id === folder)}
-                  onToggleImportance={toggleImportance}
-                  selectedFolder={selectedFolder}
-                  onRenameFolder={renameFolder}
-                  onDeleteFolder={deleteFolder}
-                  onRefresh={() => run(refreshWorkspace)}
-                  busy={busy}
-                />}
-              </>
+              data && <Home
+                materials={data.materials.filter(material => !folder || material.folder_id === folder)}
+                onToggleImportance={toggleImportance}
+                selectedFolder={selectedFolder}
+                onRenameFolder={renameFolder}
+                onDeleteFolder={deleteFolder}
+                onRefresh={() => run(refreshWorkspace)}
+                busy={busy}
+              />
             } />
             <Route path="/search" element={<Search onSearch={searchMaterials} search={search}
               onClear={() => setSearch(null)} loading={searching} materials={data?.materials ?? []} disabled={busy || !data} />} />
