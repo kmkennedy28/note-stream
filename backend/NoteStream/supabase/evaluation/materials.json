@@ -1,0 +1,5 @@
+{
+  "Cellular respiration": "Oxidative phosphorylation generates ATP in the inner mitochondrial membrane. Electrons from NADH and FADH2 pass along the electron transport chain to molecular oxygen, the final electron acceptor. Proton movement through ATP synthase couples the electrochemical gradient to phosphorylation of ADP. The proton gradient stores energy for transfer to chemical bonds.",
+  "PostgreSQL constraints": "SQLSTATE 23505 indicates a unique_violation. A unique constraint prevents multiple rows from sharing the same indexed key. INSERT ON CONFLICT can select an alternate action for conflicts. SQLSTATE 23503 is a foreign_key_violation.",
+  "Newton's laws": "Newton's second law is F = ma: the net force equals the product of mass and acceleration. According to the first law, inertia keeps a body at rest or moving at constant velocity unless acted on by a net external force. Work done by a net force transfers energy and changes the body's kinetic energy."
+}

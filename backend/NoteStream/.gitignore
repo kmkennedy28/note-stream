@@ -37,3 +37,15 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Local dependencies and Python caches ###
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+### Local environment ###
+.env
+.env.*
+!.env.example

@@ -31,6 +31,18 @@ async function main() {
       migration = migration.replace('create extension if not exists vector with schema extensions;', '-- pgvector replaced only in this isolated offline test');
     }
     await db.exec(migration);
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261210000000_material_uploads.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261211000000_material_conversions.sql'), 'utf8'));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261212000000_groq_transcription.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261213000000_assemblyai_transcription.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261217000000_material_previews.sql"), "utf8"));
+    await db.exec("alter table public.transcripts add column search_segments jsonb");
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261218000000_retire_legacy_conversions.sql"), "utf8"));
+    // The isolated harness skips the hosted hybrid search extensions.
+    await db.exec("alter table public.materials add column content_version bigint default 1; alter table public.document_chunks add column source_version bigint default 1");
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261219000000_search_material_names.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261220000000_search_literal_matches.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261221000000_local_transcription.sql"), "utf8"));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/verify.sql'), 'utf8'));
     await db.exec(fs.readFileSync(path.join(root, 'supabase/tests/database.sql'), 'utf8'), { onNotice });
     if (assertions < 70) throw new Error(`Expected at least 70 assertions; only observed ${assertions}`);

@@ -20,8 +20,16 @@ begin
   end if;
   if has_function_privilege('anon', 'public.initialize_account(text,text)', 'EXECUTE')
     or has_function_privilege('anon', 'public.search_materials_keyword(text,uuid,integer)', 'EXECUTE')
-    or has_function_privilege('anon', 'public.search_materials_semantic(extensions.vector,text,uuid,integer)', 'EXECUTE') then
+    or has_function_privilege('anon', 'public.search_materials_semantic(extensions.vector,text,uuid,integer)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.reserve_material_upload(uuid,text,text,text,bigint)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.complete_material_upload(uuid)', 'EXECUTE')
+    or has_function_privilege('anon', 'public.fail_material_upload(uuid)', 'EXECUTE') then
     raise exception 'Anonymous access to application RPCs must be disabled';
+  end if;
+  if not has_function_privilege('authenticated', 'public.reserve_material_upload(uuid,text,text,text,bigint)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.complete_material_upload(uuid)', 'EXECUTE')
+    or not has_function_privilege('authenticated', 'public.fail_material_upload(uuid)', 'EXECUTE') then
+    raise exception 'Authenticated upload RPCs are missing';
   end if;
   if has_column_privilege('authenticated','public.materials','status','UPDATE')
     or has_column_privilege('authenticated','public.summaries','content','INSERT')

@@ -1,0 +1,10 @@
+[
+  {"category":"exact","query":"oxidative phosphorylation","relevant":{"Cellular respiration":3}},
+  {"category":"paraphrase","query":"How do cells make ATP using oxygen?","relevant":{"Cellular respiration":3}},
+  {"category":"identifier","query":"SQLSTATE 23505","relevant":{"PostgreSQL constraints":3}},
+  {"category":"equation","query":"F = ma","relevant":{"Newton's laws":3}},
+  {"category":"paraphrase","query":"Why does an object keep moving without a force slowing it down?","relevant":{"Newton's laws":3}},
+  {"category":"ambiguous","query":"energy transfer","relevant":{"Cellular respiration":2,"Newton's laws":1}},
+  {"category":"unrelated","query":"how to make sourdough starter","relevant":{}},
+  {"category":"unrelated","query":"history of Renaissance fresco painting","relevant":{}}
+]
