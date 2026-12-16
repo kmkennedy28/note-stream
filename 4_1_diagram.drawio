@@ -1,0 +1,40 @@
+<mxfile host="Electron">
+  <diagram name="Page-1" id="N2HWTakQiP7mMeo0JG3s">
+    <mxGraphModel dx="1220" dy="783" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-1" parent="1" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;labelPerimeter=1;strokeColor=light-dark(#9DB8F2, #3b5284);strokeWidth=1;fontSize=13;fontColor=light-dark(#1B1F24, #cfd3d7);fillColor=light-dark(#EEF4FF, #171c25);" value="User" vertex="1">
+          <mxGeometry height="140" width="80" x="40" y="360" as="geometry" />
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-2" parent="1" style="html=1;whiteSpace=wrap;strokeColor=light-dark(#9DB8F2, #3b5284);strokeWidth=1;fontSize=13;fontColor=light-dark(#1B1F24, #cfd3d7);fillColor=light-dark(#EEF4FF, #171c25);" value="&amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;lt;&amp;lt;system&amp;gt;&amp;gt;&amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;nbsp; &amp;nbsp;Note Stream" vertex="1">
+          <mxGeometry height="60" width="140" x="280" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-4" edge="1" parent="1" source="79lJHdD4Taz2sbTiJiGl-1" style="endArrow=open;endFill=1;endSize=12;html=1;rounded=1;strokeColor=light-dark(#8A94A6, #676f7f);strokeWidth=1.25;fontSize=11;fontColor=light-dark(#5A626E, #949ba5);defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;startArrow=classic;startFill=1;" value="">
+          <mxGeometry relative="1" width="160" as="geometry">
+            <mxPoint x="120" y="430" as="sourcePoint" />
+            <mxPoint x="280" y="430" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-5" parent="1" style="html=1;whiteSpace=wrap;strokeColor=light-dark(#9DB8F2, #3b5284);strokeWidth=1;fontSize=13;fontColor=light-dark(#1B1F24, #cfd3d7);fillColor=light-dark(#EEF4FF, #171c25);" value="&amp;lt;&amp;lt;System&amp;gt;&amp;gt; Supabase Hosted PostgreSQL DB" vertex="1">
+          <mxGeometry height="50" width="110" x="295" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-6" edge="1" parent="1" source="79lJHdD4Taz2sbTiJiGl-5" style="endArrow=open;endFill=1;endSize=12;html=1;rounded=1;strokeColor=light-dark(#8A94A6, #676f7f);strokeWidth=1.25;fontSize=11;fontColor=light-dark(#5A626E, #949ba5);defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=classic;startFill=1;" target="79lJHdD4Taz2sbTiJiGl-2" value="">
+          <mxGeometry relative="1" width="160" as="geometry">
+            <mxPoint x="310" y="340" as="sourcePoint" />
+            <mxPoint x="470" y="340" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-7" parent="1" style="html=1;whiteSpace=wrap;strokeColor=light-dark(#9DB8F2, #3b5284);strokeWidth=1;fontSize=13;fontColor=light-dark(#1B1F24, #cfd3d7);fillColor=light-dark(#EEF4FF, #171c25);" value="Hosted Whisper Transcription Service" vertex="1">
+          <mxGeometry height="50" width="110" x="560" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="79lJHdD4Taz2sbTiJiGl-8" edge="1" parent="1" source="79lJHdD4Taz2sbTiJiGl-5" style="endArrow=open;endFill=1;endSize=12;html=1;rounded=1;strokeColor=light-dark(#8A94A6, #676f7f);strokeWidth=1.25;fontSize=11;fontColor=light-dark(#5A626E, #949ba5);defaultLabelBackgroundColor=page;labelPadding=0 4;edgeStyle=orthogonalEdgeStyle;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=classic;startFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;" target="79lJHdD4Taz2sbTiJiGl-7" value="">
+          <mxGeometry relative="1" width="160" x="0.3636" as="geometry">
+            <mxPoint x="520" y="200" as="sourcePoint" />
+            <mxPoint x="520" y="340" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
